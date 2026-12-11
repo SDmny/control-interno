@@ -34,6 +34,7 @@ CREATE TABLE registro_diario (
     UNIQUE (id_sucursal, id_turno, fecha)
 );
 CREATE INDEX ix_registro_fecha ON registro_diario (fecha);
+CREATE INDEX ix_registro_cajero ON registro_diario (id_cajero);
 
 -- RF-19, RF-24 a RF-27
 CREATE TABLE faltantes_caja (
@@ -45,14 +46,17 @@ CREATE TABLE faltantes_caja (
     fecha_estado TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- RF-22: gastos del mes por sucursal.
-CREATE TABLE gastos_mensuales (
-    id           INTEGER PRIMARY KEY,
-    anio         INTEGER NOT NULL,
-    mes          INTEGER NOT NULL CHECK (mes BETWEEN 1 AND 12),
-    id_sucursal  INTEGER NOT NULL REFERENCES sucursal (id_sucursal),
-    monto_gastos INTEGER NOT NULL DEFAULT 0 CHECK (monto_gastos >= 0),
-    confirmado   INTEGER NOT NULL DEFAULT 0 CHECK (confirmado IN (0, 1)),
+-- RF-22 / RF-28: datos del mes por sucursal para el estado de resultados.
+-- Entrevista: utilidad = ventas - costo de mercancía (inventario) - gastos de operación.
+-- Las ventas no se guardan aquí: salen de registro_diario (o de venta_mensual_historica).
+CREATE TABLE resultado_mensual (
+    id               INTEGER PRIMARY KEY,
+    anio             INTEGER NOT NULL,
+    mes              INTEGER NOT NULL CHECK (mes BETWEEN 1 AND 12),
+    id_sucursal      INTEGER NOT NULL REFERENCES sucursal (id_sucursal),
+    costo_mercancia  INTEGER NOT NULL DEFAULT 0 CHECK (costo_mercancia >= 0),
+    gastos_operacion INTEGER NOT NULL DEFAULT 0 CHECK (gastos_operacion >= 0),
+    confirmado       INTEGER NOT NULL DEFAULT 0 CHECK (confirmado IN (0, 1)),
     UNIQUE (anio, mes, id_sucursal)
 );
 
@@ -68,7 +72,7 @@ CREATE TABLE venta_mensual_historica (
     UNIQUE (anio, mes, id_sucursal, id_turno)
 );
 
--- Utilidad neta mensual por sucursal (hoy se captura a mano en el concentrado).
+-- Utilidad neta ya calculada en los Excel históricos (cuando no hay resultado_mensual).
 CREATE TABLE utilidad_mensual (
     id            INTEGER PRIMARY KEY,
     anio          INTEGER NOT NULL,

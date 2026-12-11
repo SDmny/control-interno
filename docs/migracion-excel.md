@@ -42,10 +42,19 @@ Por ahora es una portada con índice. Las secciones son:
 
 Cuentas por cobrar, cuentas por pagar, gastos detallados y sueldos **no están en la ERS** ni en los Excel de ejemplo.
 
+## Lo que aclaró la entrevista
+
+- **Total a depositar** = venta de todas las sucursales menos tarjetas. Al Excel le faltan Suc 1 y Suc 8: es un error de la fórmula. El programa suma todas (`repos/reportes.total_a_depositar`). Como en el Excel, también resta vales y salidas.
+- **Utilidad** = ventas − costo de mercancía (inventario) − gastos de operación, por sucursal y por mes. Va en `resultado_mensual`; el cálculo está en `servicios/resultados.py`. `utilidad_mensual` queda solo para los datos históricos.
+- **Umbral de faltantes**: variable, $1 por omisión. Ya estaba así (`umbral_faltante_centavos`). Los cortes migrados no generan tickets.
+- **Faltantes** por día, sucursal, turno y **cajero**, con totales por quincena. La quincena (1–15 / 16–fin) es solo la sugerencia: los días se pueden elegir (`servicios/periodos.py`, `repos/reportes.faltantes_por`).
+- **Gráficas**: ventas totales y ganancia neta, por sucursal y año y por sucursal y turno.
+
 ## Pendiente de confirmar
 
-- `Total a depositar` no suma Suc 1, Suc 8 ni el CD. ¿Es intencional?
-- ¿De dónde sale la utilidad neta mensual por sucursal?
-- Umbral de faltantes: con $1.00, el 44 % de los cortes de ago–sep generaría incidencia (380 de 868). Con $20 serían 63 y con $50, 17.
-- ¿Qué es exactamente `Vale Dif` y por qué solo lo tiene Suc 2?
-- Secciones nuevas del informe: ¿entran en esta versión? ¿De qué archivos salen los datos?
+- ¿El CD entra en "total a depositar"? Por ahora no se suma.
+- ¿El total a depositar resta también vales y salidas (como el Excel) o solo tarjetas (como se dijo en la entrevista)?
+- Costo de mercancía: ¿se captura ya calculado o sale de inventario inicial + compras − inventario final? ¿Es por sucursal?
+- ¿Qué es `Vale Dif` y por qué solo lo tiene Suc 2?
+- Los Excel no tienen cajero. ¿Se empieza a capturar desde ahora (es necesario para los totales por cajero)?
+- Secciones del informe Word que no están en la ERS (cuentas por cobrar y por pagar, gastos detallados, sueldos): ¿entran en esta versión?
