@@ -1,4 +1,18 @@
-from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
+
+
+def seccion(titulo: str | None = None) -> tuple[QFrame, QVBoxLayout]:
+    """Tarjeta blanca con borde suave para agrupar contenido. Regresa (marco, capa)."""
+    marco = QFrame()
+    marco.setProperty("rol", "seccion")
+    capa = QVBoxLayout(marco)
+    capa.setContentsMargins(18, 14, 18, 16)
+    capa.setSpacing(10)
+    if titulo:
+        etiqueta = QLabel(titulo)
+        etiqueta.setProperty("rol", "titulo_seccion")
+        capa.addWidget(etiqueta)
+    return marco, capa
 
 
 class Pantalla(QWidget):
@@ -13,16 +27,22 @@ class Pantalla(QWidget):
         super().__init__(parent)
         self.contexto: int | None = None  # None = Empresa, int = id_sucursal
         capa = QVBoxLayout(self)
-        capa.setContentsMargins(24, 20, 24, 20)
+        capa.setContentsMargins(28, 22, 28, 22)
+        capa.setSpacing(14)
 
         encabezado = QLabel(self.titulo)
         encabezado.setProperty("rol", "titulo")
         capa.addWidget(encabezado)
+        sub = QLabel(self.descripcion)
+        sub.setProperty("rol", "subtitulo")
+        capa.addWidget(sub)
 
+        marco, capa_seccion = seccion("Estado del módulo")
         self.nota = QLabel()
         self.nota.setProperty("rol", "nota")
         self.nota.setWordWrap(True)
-        capa.addWidget(self.nota)
+        capa_seccion.addWidget(self.nota)
+        capa.addWidget(marco)
         capa.addStretch()
         self._pintar_nota()
 
@@ -35,5 +55,5 @@ class Pantalla(QWidget):
         if self.necesita_sucursal and self.contexto is None:
             texto = "Seleccione una sucursal en el panel lateral para continuar."
         else:
-            texto = f"Pendiente. {self.descripcion} ({self.requisitos})"
+            texto = f"Pendiente de construir ({self.requisitos})."
         self.nota.setText(texto)
