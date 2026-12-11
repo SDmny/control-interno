@@ -1,0 +1,135 @@
+/* Hoja de estilos de Control Interno.
+   Usa @nombre para los colores; tema.py los reemplaza con COLORES. */
+
+QWidget {
+    color: @texto;
+}
+
+/* Menú superior */
+QMenuBar {
+    background: @ciruela;
+    color: white;
+    padding: 2px;
+}
+QMenuBar::item {
+    background: transparent;
+    color: white;
+    padding: 6px 12px;
+}
+QMenuBar::item:selected {
+    background: @ciruela_oscuro;
+}
+QMenu {
+    background: white;
+    border: 1px solid @ciruela_claro;
+}
+QMenu::item:selected {
+    background: @ciruela_claro;
+    color: @texto;
+}
+
+/* Barra lateral de contexto */
+#barraLateral {
+    background: @ciruela_oscuro;
+    border: none;
+    color: white;
+    padding-top: 8px;
+    outline: 0;
+}
+#barraLateral::item {
+    color: white;
+    padding: 10px 14px;
+    border-left: 4px solid transparent;
+}
+#barraLateral::item:hover {
+    background: @ciruela;
+}
+#barraLateral::item:selected {
+    background: @ciruela;
+    border-left: 4px solid @turquesa;
+    color: white;
+}
+#tituloLateral {
+    background: @ciruela_oscuro;
+    color: @turquesa;
+    font-weight: bold;
+    padding: 14px 14px 4px 14px;
+}
+
+/* Pestañas de módulos */
+QTabWidget::pane {
+    border: none;
+    border-top: 2px solid @turquesa;
+}
+QTabBar::tab {
+    background: white;
+    padding: 8px 16px;
+    border-bottom: 3px solid transparent;
+}
+QTabBar::tab:selected {
+    border-bottom: 3px solid @turquesa;
+    font-weight: bold;
+}
+QTabBar::tab:hover {
+    background: @turquesa_claro;
+}
+
+/* Botones */
+QPushButton {
+    background: @ciruela;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    padding: 7px 16px;
+}
+QPushButton:hover {
+    background: @ciruela_oscuro;
+}
+QPushButton[secundario="true"] {
+    background: white;
+    color: @turquesa_oscuro;
+    border: 1px solid @turquesa;
+}
+QPushButton[secundario="true"]:hover {
+    background: @turquesa_claro;
+}
+
+/* Tablas */
+QTableView, QTableWidget {
+    gridline-color: @ciruela_claro;
+    selection-background-color: @ciruela_claro;
+    selection-color: @texto;
+}
+QHeaderView::section {
+    background: @ciruela;
+    color: white;
+    padding: 6px;
+    border: none;
+    border-right: 1px solid @ciruela_oscuro;
+}
+
+/* Títulos de pantalla */
+QLabel[rol="titulo"] {
+    color: @ciruela;
+    font-size: 18pt;
+    font-weight: bold;
+}
+QLabel[rol="nota"] {
+    background: @turquesa_claro;
+    border-left: 4px solid @turquesa;
+    padding: 10px;
+}
+
+/* Colores de estado */
+QLabel[estado="cuadra"]   { color: @cuadra; }
+QLabel[estado="faltante"] { color: @faltante; }
+QLabel[estado="sobrante"] { color: @sobrante; }
+
+/* Barra de estado */
+QStatusBar {
+    background: @ciruela_claro;
+    color: @texto;
+}
+QStatusBar QLabel {
+    padding: 0 10px;
+}
