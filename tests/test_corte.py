@@ -8,7 +8,7 @@ from control_interno.servicios.dinero import a_centavos, formato_mxn
 
 def test_diferencia():
     # (1000 + 500 + 50) - 1600 = -50  -> faltante de 50 centavos
-    d = calcular_diferencia(1000, 500, 50, 1600)
+    d = calcular_diferencia(ventas=1600, efectivo=1000, tarjeta=500, salidas=50)
     assert d == -50
     assert estado(d) is EstadoCorte.FALTANTE
     assert estado(0) is EstadoCorte.CUADRA
@@ -17,7 +17,12 @@ def test_diferencia():
 
 def test_montos_negativos():
     with pytest.raises(ValueError):
-        calcular_diferencia(-1, 0, 0, 0)
+        calcular_diferencia(ventas=0, efectivo=-1)
+
+
+def test_formula_igual_al_excel():
+    # Suc 1 Matutino, 1 ago: venta 8678.50, efectivo 8274, salidas 420 -> 15.50
+    assert calcular_diferencia(ventas=867850, efectivo=827400, salidas=42000) == 1550
 
 
 def test_umbral_faltante():
