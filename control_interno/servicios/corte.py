@@ -8,13 +8,17 @@ class EstadoCorte(Enum):
     SOBRANTE = "sobrante"
 
 
-def calcular_diferencia(efectivo: int, transferencia: int, salida_adicional: int,
-                        ventas: int) -> int:
-    """Diferencia = (efectivo + transferencia + salida adicional) - ventas. Todo en centavos."""
-    for valor in (efectivo, transferencia, salida_adicional, ventas):
+def calcular_diferencia(*, ventas: int, efectivo: int = 0, tarjeta: int = 0,
+                        transferencia: int = 0, vale: int = 0, salidas: int = 0) -> int:
+    """Diferencia = (efectivo + tarjeta + transferencia + vale + salidas) - ventas. En centavos.
+
+    Es la misma fórmula de la columna "Diferencia en corte" del Excel actual
+    y de la columna generada diferencia_corte en registro_diario.
+    """
+    for valor in (ventas, efectivo, tarjeta, transferencia):
         if valor < 0:
             raise ValueError("Ingrese un importe válido igual o mayor a cero.")
-    return (efectivo + transferencia + salida_adicional) - ventas
+    return efectivo + tarjeta + transferencia + vale + salidas - ventas
 
 
 def estado(diferencia: int) -> EstadoCorte:

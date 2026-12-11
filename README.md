@@ -54,6 +54,7 @@ control_interno/
     conexion.py             conexión SQLite con PRAGMAs
     esquema.py              aplica migraciones en orden
     migraciones/NNN_*.sql   un archivo por cambio de esquema
+  importacion/              lectores de los Excel actuales (ver docs/migracion-excel.md)
   repos/                    acceso a datos (solo SQL)
   servicios/                reglas de negocio puras (sin Qt), con pruebas
   ui/
@@ -73,6 +74,8 @@ Capas: `ui` llama a `servicios` y `repos`; `servicios` no importa nada de Qt.
 - La versión aplicada vive en `configuracion_sistema` (`version_esquema`).
 - `001_base.sql` trae: `configuracion_sistema`, `usuario_local`, `empresa` (un solo registro),
   `sucursal`, `turno`, `cajero`, `bitacora` (no se puede editar ni borrar) e `historial_respaldos`.
+- `002_cortes.sql` trae: `registro_diario` (la diferencia es columna calculada), `faltantes_caja`,
+  `gastos_mensuales`, `venta_mensual_historica`, `utilidad_mensual` y `mapeo_importacion`.
 
 ## Paleta
 
