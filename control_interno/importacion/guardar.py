@@ -12,9 +12,7 @@ def _id_sucursal(con: sqlite3.Connection, nombre: str, clave: str | None = None)
             con.execute("UPDATE sucursal SET clave = COALESCE(clave, ?) WHERE id_sucursal = ?",
                         (clave, fila[0]))
         return fila[0]
-    tipo = "CENTRO_DISTRIBUCION" if nombre.strip().upper() == "CD" else "SUCURSAL"
-    cur = con.execute("INSERT INTO sucursal (nombre, clave, tipo) VALUES (?, ?, ?)",
-                      (nombre, clave, tipo))
+    cur = con.execute("INSERT INTO sucursal (nombre, clave) VALUES (?, ?)", (nombre, clave))
     return cur.lastrowid
 
 

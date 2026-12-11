@@ -76,8 +76,8 @@ def test_guardar_cortes(con, libro_cortes):
     assert guardar.guardar_cortes(con, res) == 3
     assert guardar.guardar_cortes(con, res) == 3  # reimportar no duplica
     assert con.execute("SELECT COUNT(*) FROM registro_diario").fetchone()[0] == 3
-    cd = con.execute("SELECT tipo, clave FROM sucursal WHERE nombre='CD'").fetchone()
-    assert tuple(cd) == ("CENTRO_DISTRIBUCION", "100")
+    cd = con.execute("SELECT clave FROM sucursal WHERE nombre='CD'").fetchone()
+    assert cd[0] == "100"
     dif = con.execute(
         "SELECT diferencia_corte FROM registro_diario r JOIN sucursal s USING (id_sucursal) "
         "WHERE s.nombre='Suc 2' AND fecha='2026-08-02'").fetchone()[0]

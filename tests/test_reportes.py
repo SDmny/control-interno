@@ -11,16 +11,16 @@ from control_interno.servicios.resultados import porcentaje, utilidad_neta
 def datos(con):
     empresa.guardar(con, "Prueba")
     s1 = sucursales.crear(con, "Suc 1")
-    cd = con.execute("INSERT INTO sucursal (nombre, tipo) VALUES ('CD', 'CENTRO_DISTRIBUCION')").lastrowid
+    cd = sucursales.crear(con, "CD")
     t_mat = con.execute("INSERT INTO turno (id_sucursal, nombre_turno) VALUES (?, 'Matutino')", (s1,)).lastrowid
     t_cd = con.execute("INSERT INTO turno (id_sucursal, nombre_turno) VALUES (?, 'Matutino')", (cd,)).lastrowid
-    ana = con.execute("INSERT INTO cajero (id_sucursal, nombre) VALUES (?, 'Ana')", (s1,)).lastrowid
+    ana = con.execute("INSERT INTO cajero (nombre, id_sucursal_preferida) VALUES ('Ana', ?)", (s1,)).lastrowid
     filas = [
         # sucursal, turno, fecha, cajero, ventas, efectivo, tarjeta, salidas
         (s1, t_mat, "2026-08-01", ana, 10000, 9000, 900, 0),    # -100
         (s1, t_mat, "2026-08-02", None, 5000, 4000, 500, 600),  # +100
         (s1, t_mat, "2026-08-20", ana, 8000, 7000, 950, 0),     # -50
-        (cd, t_cd, "2026-08-01", None, 50000, 0, 1000, 0),      # CD: no cuenta
+        (cd, t_cd, "2026-08-01", None, 50000, 49000, 1000, 0),  # CD cuadra
     ]
     for f in filas:
         con.execute(
@@ -48,8 +48,8 @@ def test_faltantes_por_cajero(datos):
 
 def test_total_a_depositar(datos):
     t = reportes.total_a_depositar(datos, date(2026, 8, 1), date(2026, 8, 31))
-    assert t["ventas"] == 23000  # sin el CD
-    assert t["a_depositar"] == 23000 - 2350 - 600
+    assert t["ventas"] == 73000  # CD es una sucursal más
+    assert t["a_depositar"] == 73000 - 3350 - 600
 
 
 def test_utilidad():

@@ -2,13 +2,24 @@
 -- Ajustado a los libros de Excel reales (ver docs/migracion-excel.md):
 --   * el cobro no electrónico es "Tarjeta" (terminal), no transferencia;
 --   * existe "Vale Dif" en algunas sucursales;
---   * el Centro de Distribución (CD) no cuadra caja como las sucursales.
+--   * "CD" es una sucursal más;
+--   * los cajeros no pertenecen a un turno; solo tienen una sucursal preferida.
 -- Todos los montos en centavos.
 
--- Clave corta (ej. "100" para el CD) y tipo de sucursal.
+-- Clave corta que trae el Excel (ej. "100" para CD).
 ALTER TABLE sucursal ADD COLUMN clave TEXT;
-ALTER TABLE sucursal ADD COLUMN tipo TEXT NOT NULL DEFAULT 'SUCURSAL'
-    CHECK (tipo IN ('SUCURSAL', 'CENTRO_DISTRIBUCION'));
+
+-- RF-07 ajustado: lista de nombres; la sucursal es solo preferencia para buscar más rápido.
+CREATE TABLE cajero_nuevo (
+    id_cajero              INTEGER PRIMARY KEY,
+    nombre                 TEXT NOT NULL UNIQUE COLLATE NOCASE CHECK (trim(nombre) <> ''),
+    id_sucursal_preferida  INTEGER REFERENCES sucursal (id_sucursal),
+    activo                 INTEGER NOT NULL DEFAULT 1 CHECK (activo IN (0, 1))
+);
+INSERT INTO cajero_nuevo (id_cajero, nombre, id_sucursal_preferida, activo)
+    SELECT id_cajero, nombre, id_sucursal, activo FROM cajero;
+DROP TABLE cajero;
+ALTER TABLE cajero_nuevo RENAME TO cajero;
 
 -- RF-10 a RF-14: un corte por sucursal, turno y fecha.
 CREATE TABLE registro_diario (
@@ -82,6 +93,28 @@ CREATE TABLE utilidad_mensual (
     UNIQUE (anio, mes, id_sucursal)
 );
 
+-- RF-30/31: datos que no están en los Excel pero sí en el informe financiero
+-- (cuentas por cobrar y por pagar, sueldos, ...). Son renglones de llenado libre por mes.
+CREATE TABLE dato_reporte (
+    id       INTEGER PRIMARY KEY,
+    periodo  TEXT NOT NULL,          -- AAAA-MM
+    seccion  TEXT NOT NULL,          -- clave de la sección, ver reportes/informe.py
+    orden    INTEGER NOT NULL DEFAULT 0,
+    concepto TEXT NOT NULL CHECK (trim(concepto) <> ''),
+    importe  INTEGER,                -- centavos; vacío si es solo texto
+    nota     TEXT
+);
+CREATE INDEX ix_dato_reporte ON dato_reporte (periodo, seccion, orden);
+
+-- RF-30: historial de documentos generados.
+CREATE TABLE reportes_generados (
+    id           INTEGER PRIMARY KEY,
+    tipo         TEXT NOT NULL,
+    periodo      TEXT NOT NULL,
+    ruta_archivo TEXT NOT NULL,
+    fecha        TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- RF-33
 CREATE TABLE mapeo_importacion (
     id                 INTEGER PRIMARY KEY,
@@ -94,4 +127,5 @@ INSERT INTO configuracion_sistema (clave, valor, descripcion) VALUES
     ('terminal_comision_pct', '2.9', 'Comisión por uso de terminal (% sobre cobros con tarjeta)'),
     ('terminal_cuota_mensual_centavos', '23200', 'Cuota mensual por terminal'),
     ('terminal_cantidad', '8', 'Número de terminales'),
-    ('terminal_utilidad_pct', '27', 'Utilidad estimada por venta de producto con tarjeta');
+    ('terminal_utilidad_pct', '27', 'Utilidad estimada por venta de producto con tarjeta'),
+    ('plantilla_informe', '', 'Ruta del .docx del informe financiero que se usa como portada');

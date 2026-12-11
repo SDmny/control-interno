@@ -42,19 +42,19 @@ Por ahora es una portada con índice. Las secciones son:
 
 Cuentas por cobrar, cuentas por pagar, gastos detallados y sueldos **no están en la ERS** ni en los Excel de ejemplo.
 
-## Lo que aclaró la entrevista
+## Decisiones (entrevista y respuestas de SD)
 
-- **Total a depositar** = venta de todas las sucursales menos tarjetas. Al Excel le faltan Suc 1 y Suc 8: es un error de la fórmula. El programa suma todas (`repos/reportes.total_a_depositar`). Como en el Excel, también resta vales y salidas.
-- **Utilidad** = ventas − costo de mercancía (inventario) − gastos de operación, por sucursal y por mes. Va en `resultado_mensual`; el cálculo está en `servicios/resultados.py`. `utilidad_mensual` queda solo para los datos históricos.
-- **Umbral de faltantes**: variable, $1 por omisión. Ya estaba así (`umbral_faltante_centavos`). Los cortes migrados no generan tickets.
-- **Faltantes** por día, sucursal, turno y **cajero**, con totales por quincena. La quincena (1–15 / 16–fin) es solo la sugerencia: los días se pueden elegir (`servicios/periodos.py`, `repos/reportes.faltantes_por`).
-- **Gráficas**: ventas totales y ganancia neta, por sucursal y año y por sucursal y turno.
+- **CD es una sucursal más.** Entra en todos los totales. Si un corte del CD no tiene efectivo capturado, su diferencia sale negativa (igual que en el Excel).
+- **Total a depositar** = ventas de todas las sucursales − tarjetas − vales − salidas, como en la fórmula del Excel. Al Excel le faltaban Suc 1, Suc 8 y CD; el programa los suma. Se revisará con el cliente en pruebas.
+- **Utilidad** = ventas − costo de mercancía − gastos de operación, por sucursal y mes (`resultado_mensual`). El costo de mercancía se captura ya calculado.
+- **Vale Dif** se queda como un campo más del corte (ajustes por errores de cajeros). Si después sobra, se quita o se fusiona.
+- **Cajeros**: lista de nombres; se elige uno por corte de turno. No se asume su turno; la sucursal es solo preferencia para que salga primero al buscar. Se busca escribiendo (coincide en cualquier parte del nombre) y, si no existe, se registra al guardar el corte (`ui/widgets/selector_cajero.py`).
+- **Umbral de faltantes**: variable, $1 por omisión. Los cortes migrados no generan tickets.
+- **Faltantes** por día, sucursal, turno y cajero, con totales por quincena; los días del periodo se pueden elegir.
+- **Datos que no vienen en los Excel pero sí en el informe** (cuentas por cobrar, cuentas por pagar, sueldos): son renglones de llenado (concepto, importe, nota) por mes en `dato_reporte`, solo para armar el informe.
+- **Informe financiero**: `informes/informe_financiero.py` genera el Word usando como portada el .docx del cliente (configurable en `plantilla_informe`), cambiando mes, año y empresa, y agrega las secciones en el orden del índice.
+- **Exportar**: `informes/exportar_excel.py` saca los cortes con el mismo formato del libro de cortes, con fórmulas, y se puede volver a importar.
 
-## Pendiente de confirmar
+## Pendiente
 
-- ¿El CD entra en "total a depositar"? Por ahora no se suma.
-- ¿El total a depositar resta también vales y salidas (como el Excel) o solo tarjetas (como se dijo en la entrevista)?
-- Costo de mercancía: ¿se captura ya calculado o sale de inventario inicial + compras − inventario final? ¿Es por sucursal?
-- ¿Qué es `Vale Dif` y por qué solo lo tiene Suc 2?
-- Los Excel no tienen cajero. ¿Se empieza a capturar desde ahora (es necesario para los totales por cajero)?
-- Secciones del informe Word que no están en la ERS (cuentas por cobrar y por pagar, gastos detallados, sueldos): ¿entran en esta versión?
+- Gráficas por sucursal y turno y de ganancia neta (por ahora el informe trae la de ventas totales por sucursal).
