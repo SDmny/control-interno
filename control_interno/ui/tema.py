@@ -1,0 +1,51 @@
+"""Paleta y hoja de estilos. Los colores solo se definen aquí (ERS 3.3.5)."""
+from importlib import resources
+
+from PySide6.QtGui import QColor, QFont, QPalette
+from PySide6.QtWidgets import QApplication
+
+COLORES = {
+    # Marca
+    "ciruela": "#6B2A5F",
+    "ciruela_oscuro": "#3E1638",
+    "ciruela_claro": "#F3E6F0",
+    "turquesa": "#30C9C0",
+    "turquesa_oscuro": "#0E7C78",
+    "turquesa_claro": "#DDF7F5",
+    "texto": "#2B2330",
+    "fondo": "#FFFFFF",
+    # Estados (fuera de la marca a propósito)
+    "cuadra": "#1E7B34",
+    "faltante": "#B3261E",
+    "sobrante": "#1D5FB4",
+}
+
+
+def hoja_estilos() -> str:
+    """Lee estilos.qss y cambia los @nombre por su color."""
+    qss = resources.files("control_interno.ui").joinpath("estilos.qss").read_text(encoding="utf-8")
+    # Primero los nombres largos para que @ciruela no pise a @ciruela_oscuro.
+    for nombre in sorted(COLORES, key=len, reverse=True):
+        qss = qss.replace(f"@{nombre}", COLORES[nombre])
+    return qss
+
+
+def aplicar(app: QApplication) -> None:
+    app.setStyle("Fusion")
+    fuente = QFont("Segoe UI", 10)
+    app.setFont(fuente)
+
+    paleta = QPalette()
+    paleta.setColor(QPalette.Window, QColor(COLORES["fondo"]))
+    paleta.setColor(QPalette.WindowText, QColor(COLORES["texto"]))
+    paleta.setColor(QPalette.Base, QColor(COLORES["fondo"]))
+    paleta.setColor(QPalette.AlternateBase, QColor(COLORES["ciruela_claro"]))
+    paleta.setColor(QPalette.Text, QColor(COLORES["texto"]))
+    paleta.setColor(QPalette.Button, QColor(COLORES["fondo"]))
+    paleta.setColor(QPalette.ButtonText, QColor(COLORES["texto"]))
+    paleta.setColor(QPalette.Highlight, QColor(COLORES["ciruela_claro"]))
+    paleta.setColor(QPalette.HighlightedText, QColor(COLORES["texto"]))
+    paleta.setColor(QPalette.Link, QColor(COLORES["turquesa_oscuro"]))
+    app.setPalette(paleta)
+
+    app.setStyleSheet(hoja_estilos())
