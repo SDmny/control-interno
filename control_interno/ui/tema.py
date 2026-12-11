@@ -14,6 +14,10 @@ COLORES = {
     "turquesa_claro": "#DDF7F5",
     "texto": "#2B2330",
     "fondo": "#FFFFFF",
+    # Neutros (la mayor parte de la pantalla)
+    "fondo_suave": "#FAF8FA",
+    "borde": "#E9E3E8",
+    "texto_suave": "#6F6572",
     # Estados (fuera de la marca a propósito)
     "cuadra": "#1E7B34",
     "faltante": "#B3261E",
@@ -36,7 +40,7 @@ def aplicar(app: QApplication) -> None:
     app.setFont(fuente)
 
     paleta = QPalette()
-    paleta.setColor(QPalette.Window, QColor(COLORES["fondo"]))
+    paleta.setColor(QPalette.Window, QColor(COLORES["fondo_suave"]))
     paleta.setColor(QPalette.WindowText, QColor(COLORES["texto"]))
     paleta.setColor(QPalette.Base, QColor(COLORES["fondo"]))
     paleta.setColor(QPalette.AlternateBase, QColor(COLORES["ciruela_claro"]))
