@@ -1,0 +1,92 @@
+# Seguimiento por RF
+
+Estado de cada requisito de la [ERS Control Interno (Rev. 4)](https://claude.ai/artifact/JFRyeJipw7DcfcY1fGeQMD) contra lo que hay en `main`.
+Se actualiza en el mismo PR que mueve un RF de estado.
+
+La ERS no tiene historias de usuario (HU); el seguimiento va por RF.
+
+**Estados**
+
+- **pendiente**: no hay nada, o solo la tabla en la base.
+- **en curso**: ya hay lógica (repos, servicios, importación o informes) con pruebas, pero falta la pantalla o una parte del RF.
+- **hecho**: el contador lo puede usar desde el programa y tiene pruebas.
+
+Revisado el 12/12/2026 sobre `main` (PR 1 a PR 3, 26 pruebas pasando).
+
+## Lo que ya está (base)
+
+| Qué | Dónde | PR |
+|---|---|---|
+| Esqueleto en capas `ui` / `servicios` / `repos`, arranque y ventana principal | `app.py`, `ui/ventana_principal.py` | 1 |
+| Migraciones SQLite numeradas, montos en centavos, bitácora inmutable | `db/` | 1, 3 |
+| Tema claro, barra lateral blanca, paleta como acento | `ui/tema.py`, `ui/estilos.qss` | 2 |
+| Modelo de cortes, faltantes, resultados, ventas históricas, datos de reporte | `db/migraciones/002_cortes.sql` | 3 |
+| Lectura de los Excel actuales (cortes y concentrado) | `importacion/` | 3 |
+| Informe financiero en Word con la portada del cliente | `informes/informe_financiero.py` | 3 |
+| Exportación de cortes a Excel con el formato del libro actual | `informes/exportar_excel.py` | 3 |
+
+## Tabla de RF
+
+Prioridad según la ERS (Alta / Media).
+
+| RF | Nombre | Prioridad | Bloque | Estado | Qué hay / qué falta |
+|---|---|---|---|---|---|
+| RF-01 | Acceso con contraseña local | Alta | G | pendiente | Solo la tabla `usuario_local`. Falta pantalla, hash, bloqueo tras 5 intentos y clave de recuperación. |
+| RF-02 | Perfil del contador | Media | G | pendiente | Solo la tabla. Falta pantalla y cambio de contraseña. |
+| RF-03 | Asistente de configuración inicial | Alta | G | pendiente | Hay un `TODO` en `app.py`. Reutiliza las pantallas del bloque A. |
+| RF-04 | Datos de la empresa | Alta | A | en curso | `repos/empresa.py` guarda y lee. Falta pantalla (menú Empresa) y logotipo. |
+| RF-05 | Gestión de sucursales | Alta | A | en curso | `repos/sucursales.py` lista, crea y activa/desactiva. Falta pantalla, editar y la `clave` (ej. 100 = CD). |
+| RF-06 | Gestión de turnos | Alta | A | pendiente | Solo la tabla; hoy los turnos solo se crean al importar. Falta repo y pantalla. |
+| RF-07 | Gestión de cajeros / responsables | Alta | A | en curso | `repos/cajeros.py` y `ui/widgets/selector_cajero.py` con pruebas. Falta pantalla del catálogo. |
+| RF-08 | Menú principal y barra lateral de contexto | Alta | A | en curso | Menú y barra lateral funcionan; las opciones del menú todavía dicen "pendiente". Se cierra al conectar las pantallas del bloque A. |
+| RF-09 | Cierre de ejercicio contable | Alta | H | pendiente | Existe la columna `archivado`. Falta tabla de ejercicios, respaldo previo y bloqueo de meses cerrados. |
+| RF-10 | Origen de operación | Alta | C | en curso | Un corte por sucursal, turno y fecha (`UNIQUE` en `registro_diario`). Falta pantalla de captura. |
+| RF-11 | Desglose por método de pago | Alta | C | en curso | Efectivo, tarjeta, transferencia y vale en centavos (`servicios/dinero.py`). Falta captura. |
+| RF-12 | Ventas totales y salidas adicionales | Alta | C | en curso | Campos listos (salidas pueden ser negativas). Falta captura con concepto. |
+| RF-13 | Diferencia en corte | Alta | C | en curso | Columna calculada en la base y `servicios/corte.py` con pruebas. Falta mostrarla en vivo con color. |
+| RF-14 | Responsable del registro | Media | C | en curso | Selector de cajero con búsqueda y alta al guardar. Falta usarlo en la captura. |
+| RF-15 | Tabla de registros diarios mensuales | Alta | D | pendiente | Falta pantalla Corte del mes. |
+| RF-16 | Vista y filtros del corte mensual | Alta | D | pendiente | |
+| RF-17 | Vista de contexto empresa / sucursal | Alta | D | en curso | La barra lateral ya avisa el cambio a cada módulo (`cambiar_contexto`). Falta que los módulos filtren. |
+| RF-18 | Columnas del corte del mes | Alta | D | en curso | El formato de columnas ya existe en la exportación a Excel. Falta en pantalla. |
+| RF-19 | Tickets de faltantes automáticos | Media | C | en curso | `genera_faltante()` y umbral en configuración. Falta crear el ticket al guardar un corte. |
+| RF-20 | Concentrado de ventas totales por mes | Alta | E | en curso | `repos/reportes.ventas_mes()` (cortes + histórico). Falta pantalla Concentrado anual. |
+| RF-21 | Concentrado de ventas netas por mes | Alta | E | pendiente | |
+| RF-22 | Captura y confirmación de gastos mensuales | Alta | E | pendiente | Tabla `resultado_mensual` lista. Falta captura y confirmación. |
+| RF-23 | Totales y edición con advertencia en concentrado | Alta | E | pendiente | Depende de RF-09 para bloquear meses cerrados. |
+| RF-24 | Faltantes y sobrantes por día | Alta | D | en curso | `faltantes_por()` agrupa por día, sucursal, turno y cajero; `servicios/periodos.py` arma quincenas. Falta pantalla. |
+| RF-25 | Control de estado de faltantes | Alta | D | pendiente | Tabla `faltantes_caja` con estados. Falta pantalla. |
+| RF-26 | Cambio de estado masivo | Media | D | pendiente | |
+| RF-27 | Estado y filtro predeterminado en faltantes | Alta | D | pendiente | |
+| RF-28 | Estado de resultados mensual | Alta | E | en curso | `resultados_mes()` y `servicios/resultados.py`; ya sale en el Word. Falta pantalla. |
+| RF-29 | Pre-llenado y confirmación de modificaciones | Alta | E | pendiente | |
+| RF-30 | Generador de reportes ejecutivos | Alta | F | en curso | El informe Word se genera y tiene pruebas. Falta pantalla Reportes e historial en `reportes_generados`. |
+| RF-31 | Formularios de datos para reportes | Alta | F | en curso | `repos/datos_reporte.py` guarda los renglones de llenado. Falta formulario. |
+| RF-32 | Importación y exportación con plantillas Excel | Alta | B | en curso | Exporta cortes a Excel y el archivo se vuelve a importar. Falta pantalla. |
+| RF-33 | Migración desde los Excel actuales | Alta | B | en curso | Lectores probados con el archivo real (915 cortes cuadran). Falta asistente y guardar el mapeo. |
+| RF-34 | Respaldo y restauración local | Alta | H | pendiente | Tabla `historial_respaldos`; `TODO` al cerrar en `app.py`. |
+| RF-35 | Configuración y variables del sistema | Media | H | pendiente | Valores por omisión ya en `configuracion_sistema`. Falta pantalla. |
+
+## Fuera de la ERS (pedido del cliente)
+
+| Qué | Bloque | Estado | Nota |
+|---|---|---|---|
+| Gráfica de ventas totales por sucursal en el informe | F | hecho | Ya sale en el Word. |
+| Gráfica de ventas por sucursal y turno | F | pendiente | |
+| Gráfica de ganancia neta | F | pendiente | Usa `resultados_mes()` / `utilidad_mensual`. |
+| Secciones de llenado del informe (cuentas por cobrar y por pagar, sueldos) | F | en curso | Ya salen en el Word; falta el formulario (va con RF-31). |
+
+## Bloques y orden
+
+| Orden | Bloque | RF | Por qué en este lugar |
+|---|---|---|---|
+| 1 | **A. Catálogos y menú** | RF-04 a RF-08 | Sin empresa, sucursales, turnos y cajeros no se puede capturar ni importar bien. Son pantallas sencillas y fijan el patrón de todas las demás. |
+| 2 | **B. Importar y exportar** | RF-32, RF-33 | Es prioridad del cliente y la lógica ya está. Además mete los datos reales para probar todo lo que sigue. |
+| 3 | **C. Registro diario** | RF-10 a RF-14, RF-19 | La captura de todos los días. Genera los faltantes. |
+| 4 | **D. Corte del mes y faltantes** | RF-15 a RF-18, RF-24 a RF-27 | Consultas sobre lo capturado; las consultas ya existen. |
+| 5 | **E. Concentrado y estado de resultados** | RF-20 a RF-23, RF-28, RF-29 | Gastos del mes y utilidad por sucursal. |
+| 6 | **F. Reportes y gráficas** | RF-30, RF-31, gráficas | Pantalla del informe financiero, formularios de llenado y las dos gráficas que faltan. |
+| 7 | **H. Respaldos, configuración y cierre** | RF-34, RF-35, RF-09 | Antes de dar el programa al cliente. RF-34 puede adelantarse en cuanto haya datos reales. |
+| 8 | **G. Acceso y primer uso** | RF-01 a RF-03 | Al final para no meter la contraseña en cada prueba; el asistente reutiliza las pantallas del bloque A. |
+
+Un PR por bloque (o por RF si el bloque crece). Al cerrar cada PR se cambia aquí el estado de sus RF.

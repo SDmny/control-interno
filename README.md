@@ -96,11 +96,4 @@ Los colores solo se cambian en `ui/tema.py`.
 
 ## Qué falta
 
-Todo lo que dice "Pendiente" en pantalla. Orden sugerido:
-
-1. Acceso con contraseña y asistente de primer uso (RF-01, RF-03)
-2. Catálogos: empresa, sucursales, turnos, cajeros (RF-04 a RF-07)
-3. Registro diario (RF-10 a RF-14)
-4. Respaldos automáticos (RF-34)
-5. Corte del mes, faltantes, concentrado anual
-6. Migración desde Excel, reportes Word/Excel
+El estado de cada RF y el orden de trabajo están en [docs/seguimiento-rf.md](docs/seguimiento-rf.md).
