@@ -21,7 +21,7 @@ pip install -r requirements-dev.txt
 python main.py
 ```
 
-`python main.py --demo` crea una empresa y tres sucursales de prueba si la base está vacía.
+`python main.py --demo` crea una empresa, tres sucursales (CD, Suc 1, Suc 2) con turnos y cajeros de prueba si la base está vacía.
 
 La base se guarda en `%APPDATA%\ControlInterno\control_interno.db`.
 Para usar otra carpeta (por ejemplo, una base de pruebas): `set CONTROL_INTERNO_DATOS=C:\ruta`.
@@ -63,6 +63,9 @@ control_interno/
     estilos.qss             hoja de estilos (colores como @nombre)
     ventana_principal.py    menú, barra lateral, pestañas, barra de estado
     modulos/                una pantalla por módulo
+      base.py               Pantalla base y tarjetas (seccion)
+      catalogo.py           patrón lista + formulario (sucursales, turnos, cajeros)
+    widgets/                piezas reutilizables (selector de cajero, combo de sucursales)
 tests/                      pytest
 ```
 
@@ -78,6 +81,7 @@ Capas: `ui` llama a `servicios` y `repos`; `servicios` no importa nada de Qt.
 - `002_cortes.sql` trae: `registro_diario` (la diferencia es columna calculada), `faltantes_caja`,
   `resultado_mensual`, `venta_mensual_historica`, `utilidad_mensual`, `dato_reporte`,
   `reportes_generados` y `mapeo_importacion`; además rehace `cajero` (sucursal solo como preferencia).
+- `003_catalogos.sql`: clave de sucursal única y orden de los turnos.
 
 ## Paleta
 

@@ -1,5 +1,7 @@
 """Paleta y hoja de estilos. Los colores solo se definen aquí (ERS 3.3.5)."""
+import tempfile
 from importlib import resources
+from pathlib import Path
 
 from PySide6.QtGui import QColor, QFont, QPalette
 from PySide6.QtWidgets import QApplication
@@ -25,9 +27,22 @@ COLORES = {
 }
 
 
+_FLECHA = ('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="6" viewBox="0 0 10 6">'
+           '<path d="M1 1l4 4 4-4" fill="none" stroke="{color}" stroke-width="1.6" '
+           'stroke-linecap="round" stroke-linejoin="round"/></svg>')
+
+
+def _icono_flecha() -> str:
+    """Flecha de las listas desplegables, dibujada con el color del tema (QSS pide un archivo)."""
+    ruta = Path(tempfile.gettempdir()) / "control_interno_flecha.svg"
+    ruta.write_text(_FLECHA.format(color=COLORES["texto_suave"]), encoding="utf-8")
+    return ruta.as_posix()
+
+
 def hoja_estilos() -> str:
     """Lee estilos.qss y cambia los @nombre por su color."""
     qss = resources.files("control_interno.ui").joinpath("estilos.qss").read_text(encoding="utf-8")
+    qss = qss.replace("@icono_flecha", _icono_flecha())
     # Primero los nombres largos para que @ciruela no pise a @ciruela_oscuro.
     for nombre in sorted(COLORES, key=len, reverse=True):
         qss = qss.replace(f"@{nombre}", COLORES[nombre])

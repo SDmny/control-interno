@@ -11,7 +11,7 @@ La ERS no tiene historias de usuario (HU); el seguimiento va por RF.
 - **en curso**: ya hay lógica (repos, servicios, importación o informes) con pruebas, pero falta la pantalla o una parte del RF.
 - **hecho**: el contador lo puede usar desde el programa y tiene pruebas.
 
-Revisado el 12/12/2026 sobre `main` (PR 1 a PR 3, 26 pruebas pasando).
+Revisado el 12/12/2026 con el bloque A (catálogos y menú), 59 pruebas pasando.
 
 ## Lo que ya está (base)
 
@@ -22,6 +22,7 @@ Revisado el 12/12/2026 sobre `main` (PR 1 a PR 3, 26 pruebas pasando).
 | Tema claro, barra lateral blanca, paleta como acento | `ui/tema.py`, `ui/estilos.qss` | 2 |
 | Modelo de cortes, faltantes, resultados, ventas históricas, datos de reporte | `db/migraciones/002_cortes.sql` | 3 |
 | Lectura de los Excel actuales (cortes y concentrado) | `importacion/` | 3 |
+| Patrón de pantallas: `Pantalla` base, catálogo lista + formulario, combo de sucursales | `ui/modulos/base.py`, `ui/modulos/catalogo.py`, `ui/widgets/combo_sucursal.py` | 5 |
 | Informe financiero en Word con la portada del cliente | `informes/informe_financiero.py` | 3 |
 | Exportación de cortes a Excel con el formato del libro actual | `informes/exportar_excel.py` | 3 |
 
@@ -34,11 +35,11 @@ Prioridad según la ERS (Alta / Media).
 | RF-01 | Acceso con contraseña local | Alta | G | pendiente | Solo la tabla `usuario_local`. Falta pantalla, hash, bloqueo tras 5 intentos y clave de recuperación. |
 | RF-02 | Perfil del contador | Media | G | pendiente | Solo la tabla. Falta pantalla y cambio de contraseña. |
 | RF-03 | Asistente de configuración inicial | Alta | G | pendiente | Hay un `TODO` en `app.py`. Reutiliza las pantallas del bloque A. |
-| RF-04 | Datos de la empresa | Alta | A | en curso | `repos/empresa.py` guarda y lee. Falta pantalla (menú Empresa) y logotipo. |
-| RF-05 | Gestión de sucursales | Alta | A | en curso | `repos/sucursales.py` lista, crea y activa/desactiva. Falta pantalla, editar y la `clave` (ej. 100 = CD). |
-| RF-06 | Gestión de turnos | Alta | A | pendiente | Solo la tabla; hoy los turnos solo se crean al importar. Falta repo y pantalla. |
-| RF-07 | Gestión de cajeros / responsables | Alta | A | en curso | `repos/cajeros.py` y `ui/widgets/selector_cajero.py` con pruebas. Falta pantalla del catálogo. |
-| RF-08 | Menú principal y barra lateral de contexto | Alta | A | en curso | Menú y barra lateral funcionan; las opciones del menú todavía dicen "pendiente". Se cierra al conectar las pantallas del bloque A. |
+| RF-04 | Datos de la empresa | Alta | A | hecho | Menú Empresa › Datos de la empresa: nombre, RFC validado (12 o 13), domicilio y logotipo (se guarda reducido en PNG). `FormularioEmpresa` queda listo para el asistente (RF-03). |
+| RF-05 | Gestión de sucursales | Alta | A | hecho | Catálogos › Sucursales: alta con turnos iniciales (Matutino, Vespertino), edición, clave única (100 = CD), activar/desactivar y eliminar solo sin operaciones. |
+| RF-06 | Gestión de turnos | Alta | A | hecho | Catálogos › Turnos: `repos/turnos.py`, alta en una o en todas las sucursales, renombrar, activar/desactivar, eliminar solo sin cortes. La lista sigue a la barra lateral. |
+| RF-07 | Gestión de cajeros / responsables | Alta | A | hecho | Catálogos › Cajeros: nombre y sucursal preferida (sin turno), búsqueda con autocompletado, editar, activar/desactivar, eliminar solo sin cortes. |
+| RF-08 | Menú principal y barra lateral de contexto | Alta | A | hecho | El menú abre Empresa y Catálogos (Ctrl+E, Ctrl+1..3) con "Volver a los módulos"; la barra lateral se actualiza al cambiar sucursales. Perfil, Cierre, Respaldos y Configuración se conectan con sus bloques (G, H). |
 | RF-09 | Cierre de ejercicio contable | Alta | H | pendiente | Existe la columna `archivado`. Falta tabla de ejercicios, respaldo previo y bloqueo de meses cerrados. |
 | RF-10 | Origen de operación | Alta | C | en curso | Un corte por sucursal, turno y fecha (`UNIQUE` en `registro_diario`). Falta pantalla de captura. |
 | RF-11 | Desglose por método de pago | Alta | C | en curso | Efectivo, tarjeta, transferencia y vale en centavos (`servicios/dinero.py`). Falta captura. |
