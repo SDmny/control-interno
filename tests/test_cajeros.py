@@ -1,5 +1,3 @@
-import sqlite3
-
 import pytest
 
 from control_interno.repos import cajeros, empresa, sucursales
@@ -22,7 +20,7 @@ def test_buscar_prioriza_sucursal(con):
 def test_obtener_o_crear(con):
     a = cajeros.obtener_o_crear(con, "  Luis   Mora ")
     assert cajeros.obtener_o_crear(con, "Luis Mora") == a
-    with pytest.raises(sqlite3.IntegrityError):
+    with pytest.raises(ValueError, match="Ya existe"):
         cajeros.crear(con, "luis mora")
     with pytest.raises(ValueError):
         cajeros.crear(con, "   ")

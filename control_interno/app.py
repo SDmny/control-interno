@@ -6,18 +6,22 @@ from PySide6.QtWidgets import QApplication
 from control_interno import NOMBRE_APP, __version__
 from control_interno.config import ruta_bd
 from control_interno.db import abrir_bd, migrar
-from control_interno.repos import empresa, sucursales
+from control_interno.repos import cajeros, empresa, sucursales, turnos
 from control_interno.ui import tema
 from control_interno.ui.ventana_principal import VentanaPrincipal
 
 
 def _datos_demo(con) -> None:
-    """Solo para desarrollo (python main.py --demo): empresa y sucursales de ejemplo."""
+    """Solo para desarrollo (python main.py --demo): empresa, sucursales, turnos y cajeros."""
     if empresa.obtener(con):
         return
     empresa.guardar(con, "Empresa de prueba")
-    for nombre in ("Centro", "Norte", "Sur"):
-        sucursales.crear(con, nombre)
+    ids = [sucursales.crear(con, nombre, clave=clave)
+           for nombre, clave in (("CD", "100"), ("Suc 1", "101"), ("Suc 2", "102"))]
+    for turno in ("Matutino", "Vespertino"):
+        turnos.crear_en_varias(con, ids, turno)
+    for nombre, preferida in (("Ana López", ids[1]), ("Juan Pérez", None), ("Rosa Medina", ids[0])):
+        cajeros.crear(con, nombre, preferida)
 
 
 def ejecutar(argv: list[str] | None = None) -> int:

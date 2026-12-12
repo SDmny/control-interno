@@ -131,12 +131,62 @@ QPushButton[secundario="true"]:hover {
     background: @turquesa_claro;
 }
 
+QPushButton[peligro="true"] {
+    background: @fondo;
+    color: @faltante;
+    border: 1px solid @borde;
+}
+QPushButton[peligro="true"]:hover {
+    border-color: @faltante;
+}
+QPushButton:disabled {
+    background: @fondo_suave;
+    color: @texto_suave;
+}
+
+/* Barra "Volver" de las pantallas que se abren desde el menú */
+#barraVolver {
+    background: @fondo;
+    border-bottom: 1px solid @borde;
+}
+#volver {
+    background: transparent;
+    color: @turquesa_oscuro;
+    padding: 6px 4px;
+}
+#volver:hover {
+    background: transparent;
+    color: @ciruela;
+}
+
 /* Campos */
+QPlainTextEdit {
+    background: @fondo;
+    border: 1px solid @borde;
+    border-radius: 6px;
+    padding: 4px 6px;
+}
+QPlainTextEdit:focus {
+    border: 1px solid @turquesa;
+}
+QComboBox:disabled, QLineEdit:disabled {
+    background: @fondo_suave;
+    color: @texto_suave;
+}
 QLineEdit, QComboBox, QDateEdit, QSpinBox, QDoubleSpinBox {
     background: @fondo;
     border: 1px solid @borde;
     border-radius: 6px;
     padding: 5px 8px;
+}
+QComboBox::drop-down {
+    border: none;
+    width: 24px;
+}
+QComboBox::down-arrow {
+    image: url(@icono_flecha);
+    width: 10px;
+    height: 6px;
 }
 QLineEdit:focus, QComboBox:focus, QDateEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus {
     border: 1px solid @turquesa;
@@ -150,6 +200,9 @@ QTableView, QTableWidget {
     gridline-color: @borde;
     selection-background-color: @ciruela_claro;
     selection-color: @texto;
+}
+QTableView::item {
+    padding: 4px 6px;
 }
 QHeaderView::section {
     background: @fondo_suave;
@@ -174,6 +227,20 @@ QLabel[rol="nota"] {
     border: none;
     border-radius: 6px;
     padding: 10px 12px;
+}
+
+QLabel[rol="error"] {
+    color: @faltante;
+    border: none;
+}
+QLabel[rol="logo"] {
+    background: @fondo_suave;
+    border: 1px dashed @borde;
+    border-radius: 6px;
+    color: @texto_suave;
+}
+QFormLayout QLabel, QFrame[rol="seccion"] QLabel {
+    border: none;
 }
 
 /* Colores de estado */

@@ -2,18 +2,29 @@
 import sqlite3
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QKeySequence
 from PySide6.QtWidgets import (
-    QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
-    QTabWidget, QVBoxLayout, QWidget,
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QListWidgetItem,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
+    QStackedWidget,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
 )
 
 from control_interno import NOMBRE_APP
 from control_interno.repos import configuracion, empresa, sucursales
 
-from .modulos import MODULOS
+from .modulos import CATALOGOS, MODULOS
+from .modulos.base import Pantalla
 
-# Menú superior (RF-08). Cada opción todavía avisa que está pendiente.
+# Menú superior (RF-08). Las opciones que están en CATALOGOS abren su pantalla;
+# las demás todavía avisan que están pendientes.
 MENUS = {
     "Empresa": ["Datos de la empresa", "Perfil del contador"],
     "Catálogos": ["Sucursales", "Turnos", "Cajeros"],
@@ -38,11 +49,20 @@ class VentanaPrincipal(QMainWindow):
 
     # --- construcción -------------------------------------------------
     def _crear_menu(self) -> None:
+        self.acciones = {}
         for titulo, opciones in MENUS.items():
             menu = self.menuBar().addMenu(titulo)
             for opcion in opciones:
                 accion = menu.addAction(opcion)
-                accion.triggered.connect(lambda _=False, o=opcion: self._pendiente(o))
+                if opcion in CATALOGOS:
+                    accion.triggered.connect(lambda _=False, o=opcion: self.abrir(o))
+                else:
+                    accion.triggered.connect(lambda _=False, o=opcion: self._pendiente(o))
+                self.acciones[opcion] = accion
+        self.acciones["Datos de la empresa"].setShortcut(QKeySequence("Ctrl+E"))
+        self.acciones["Sucursales"].setShortcut(QKeySequence("Ctrl+1"))
+        self.acciones["Turnos"].setShortcut(QKeySequence("Ctrl+2"))
+        self.acciones["Cajeros"].setShortcut(QKeySequence("Ctrl+3"))
 
     def _crear_cuerpo(self) -> None:
         central = QWidget()
@@ -70,12 +90,19 @@ class VentanaPrincipal(QMainWindow):
         capa_lateral.addWidget(self.barra_lateral)
         capa.addWidget(lateral)
 
+        # Página 0: pestañas de módulos. Las pantallas del menú (catálogos) se muestran
+        # en su propia página, con "Volver" para regresar a los módulos.
+        self.paginas = QStackedWidget()
         self.pestanas = QTabWidget()
         self.pestanas.setDocumentMode(True)
-        self.pantallas = [clase() for clase in MODULOS]
-        for pantalla in self.pantallas:
+        self.paginas.addWidget(self.pestanas)
+        self.pantallas: list[Pantalla] = []
+        for clase in MODULOS:
+            pantalla = clase(self.con)
+            self._conectar(pantalla)
             self.pestanas.addTab(pantalla, pantalla.titulo)
-        capa.addWidget(self.pestanas, 1)
+        self._paginas_menu: dict[type, QWidget] = {}
+        capa.addWidget(self.paginas, 1)
 
         self.setCentralWidget(central)
 
@@ -101,7 +128,7 @@ class VentanaPrincipal(QMainWindow):
         lista = sucursales.listar(self.con)
         self._agregar_seccion("SUCURSALES")
         if not lista:
-            self._agregar_seccion("Sin sucursales todavía")
+            self._agregar_seccion("Agréguelas en Catálogos › Sucursales")
         for suc in lista:
             self._agregar_opcion(suc["nombre"], suc["id_sucursal"])
         self.barra_lateral.blockSignals(False)
@@ -118,6 +145,57 @@ class VentanaPrincipal(QMainWindow):
         self.lbl_empresa.setText(nombre_empresa)
         ultimo = self.con.execute("SELECT MAX(fecha) AS f FROM historial_respaldos").fetchone()["f"]
         self.lbl_respaldo.setText(f"Último respaldo: {ultimo or 'nunca'}")
+
+    # --- pantallas ------------------------------------------------------
+    def _conectar(self, pantalla: Pantalla) -> None:
+        pantalla.cambiar_contexto(getattr(self, "_contexto", None))
+        pantalla.datos_cambiados.connect(lambda p=pantalla: self.refrescar(p))
+        pantalla.aviso.connect(lambda texto: self.statusBar().showMessage(texto, 5000))
+        self.pantallas.append(pantalla)
+
+    def abrir(self, opcion: str) -> Pantalla:
+        """Muestra la pantalla de una opción del menú. Se crea la primera vez y se conserva."""
+        clase = CATALOGOS[opcion]
+        pagina = self._paginas_menu.get(clase)
+        if pagina is None:
+            pagina = QWidget()
+            capa = QVBoxLayout(pagina)
+            capa.setContentsMargins(0, 0, 0, 0)
+            capa.setSpacing(0)
+            barra = QWidget()
+            barra.setObjectName("barraVolver")
+            barra.setAttribute(Qt.WA_StyledBackground, True)
+            capa_barra = QHBoxLayout(barra)
+            capa_barra.setContentsMargins(20, 6, 20, 6)
+            volver = QPushButton("‹  Volver a los módulos")
+            volver.setObjectName("volver")
+            volver.setCursor(Qt.PointingHandCursor)
+            volver.clicked.connect(self.volver)
+            capa_barra.addWidget(volver)
+            capa_barra.addStretch()
+            capa.addWidget(barra)
+            pantalla = clase(self.con)
+            self._conectar(pantalla)
+            capa.addWidget(pantalla, 1)
+            pagina.pantalla = pantalla
+            self._paginas_menu[clase] = pagina
+            self.paginas.addWidget(pagina)
+        self.paginas.setCurrentWidget(pagina)
+        return pagina.pantalla
+
+    def volver(self) -> None:
+        self.paginas.setCurrentIndex(0)
+
+    def pantalla_visible(self) -> Pantalla:
+        pagina = self.paginas.currentWidget()
+        return self.pestanas.currentWidget() if pagina is self.pestanas else pagina.pantalla
+
+    def refrescar(self, origen: Pantalla | None = None) -> None:
+        """Otra pantalla cambió empresa, sucursales, turnos o cajeros: todos vuelven a leer."""
+        self.cargar_contexto()
+        for pantalla in self.pantallas:
+            if pantalla is not origen:
+                pantalla.recargar()
 
     def _agregar_seccion(self, texto: str) -> None:
         item = QListWidgetItem(texto)
@@ -138,6 +216,7 @@ class VentanaPrincipal(QMainWindow):
         if actual is None:
             return
         id_sucursal = actual.data(Qt.UserRole)
+        self._contexto = id_sucursal
         for pantalla in self.pantallas:
             pantalla.cambiar_contexto(id_sucursal)
         self.lbl_sucursal.setText(

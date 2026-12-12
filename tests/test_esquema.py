@@ -23,8 +23,11 @@ def test_solo_una_empresa(con):
 def test_sucursal_no_duplicada(con):
     empresa.guardar(con, "Mi empresa")
     sucursales.crear(con, "Centro")
-    with pytest.raises(sqlite3.IntegrityError):
+    with pytest.raises(ValueError, match="Ya existe"):
         sucursales.crear(con, "centro")
+    # y la base también lo impide aunque se salte el repo
+    with pytest.raises(sqlite3.IntegrityError):
+        con.execute("INSERT INTO sucursal (nombre) VALUES ('CENTRO')")
 
 
 def test_turno_unico_por_sucursal(con):
