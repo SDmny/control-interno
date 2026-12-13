@@ -86,6 +86,8 @@ class VentanaPrincipal(QMainWindow):
         self.barra_lateral = QListWidget()
         self.barra_lateral.setObjectName("barraLateral")
         self.barra_lateral.setSpacing(1)
+        self.barra_lateral.setWordWrap(True)
+        self.barra_lateral.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.barra_lateral.currentItemChanged.connect(self._contexto_cambiado)
         capa_lateral.addWidget(self.barra_lateral)
         capa.addWidget(lateral)

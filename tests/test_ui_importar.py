@@ -1,0 +1,113 @@
+"""Pantalla Importar y exportar (RF-32, RF-33) manejada como lo haría el contador."""
+from datetime import datetime
+
+import openpyxl
+import pytest
+
+from control_interno.importacion import excel_cortes
+from control_interno.repos import empresa, sucursales, turnos
+from control_interno.ui.modulos.migracion import Migracion
+from control_interno.ui.ventana_principal import VentanaPrincipal
+
+
+def _libro(tmp_path, filas, encabezados=None, nombre="cortes.xlsx"):
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "08"
+    for col, valor in enumerate(encabezados or ["Agosto 2026.", "Suc 2 Matutino", "Efectivo Retirado"],
+                                start=1):
+        ws.cell(3, col, valor)
+    for fila in filas:
+        ws.append(fila)
+    ws.append(["Total"])
+    ruta = tmp_path / nombre
+    wb.save(ruta)
+    return ruta
+
+
+@pytest.fixture
+def ventana(qapp, con):
+    empresa.guardar(con, "Farmacia")
+    v = VentanaPrincipal(con)
+    yield v
+    v.close()
+
+
+@pytest.fixture
+def pantalla(ventana):
+    return next(p for p in ventana.pantallas if isinstance(p, Migracion))
+
+
+def test_vista_previa_e_importar_actualiza_barra_lateral(ventana, pantalla, con, tmp_path):
+    ruta = _libro(tmp_path, [[datetime(2026, 8, 1), 1000, 1000],
+                             [datetime(2026, 8, 2), 1000, -1]])
+    pantalla.agregar([ruta])
+    assert pantalla.lista.count() == 1
+    assert "1 válidas · 1 con error" in pantalla.lista.item(0).text()
+    assert pantalla.tabla_errores.rowCount() == 1
+    assert pantalla.tabla_errores.item(0, 4).text() == "El efectivo no puede ser negativo."
+    assert pantalla.btn_importar.isEnabled() and pantalla.btn_errores.isEnabled()
+
+    resumen = pantalla.importar()
+    assert (resumen.nuevos, resumen.con_error) == (1, 1)
+    assert "Cortes nuevos: 1" in pantalla.lbl_resultado.text()
+    lateral = [ventana.barra_lateral.item(i).text() for i in range(ventana.barra_lateral.count())]
+    assert "Suc 2" in lateral  # la sucursal creada en la migración ya aparece
+    # el archivo se queda en la lista por sus errores, y ahora su corte ya existe
+    assert pantalla.archivos[0].existentes == 1
+    assert pantalla.exportar_errores(tmp_path / "e.xlsx").exists()
+
+
+def test_reemplazar_pide_confirmacion(pantalla, con, tmp_path):
+    ruta = _libro(tmp_path, [[datetime(2026, 8, 1), 1000, 1000]])
+    pantalla.agregar([ruta])
+    pantalla.importar()
+    pantalla.archivos = []
+    pantalla.agregar([_libro(tmp_path, [[datetime(2026, 8, 1), 2000, 2000]], nombre="b.xlsx")])
+    pantalla.rb_reemplazar.setChecked(True)
+    preguntas = []
+    pantalla.confirmar = lambda texto: preguntas.append(texto) or False
+    assert pantalla.importar() is None
+    assert "se reemplazarán con los del archivo: 1" in preguntas[0]
+    pantalla.confirmar = lambda texto: True
+    assert pantalla.importar().reemplazados == 1
+    assert con.execute("SELECT total_ventas FROM registro_diario").fetchone()[0] == 200000
+
+
+def test_archivo_rechazado_no_se_puede_importar(pantalla, tmp_path):
+    ruta = tmp_path / "x.xlsx"
+    ruta.write_text("no soy excel")
+    pantalla.agregar([ruta])
+    assert "rechazado" in pantalla.lista.item(0).text()
+    assert pantalla.lbl_problema.isVisibleTo(pantalla)
+    assert not pantalla.btn_importar.isEnabled()
+
+
+def test_mapeo_desde_la_pantalla(pantalla, tmp_path):
+    ruta = _libro(tmp_path, [[datetime(2026, 8, 1), 1000, 1000]],
+                  encabezados=["Agosto 2026.", "Suc 2 Matutino", "Efvo. en caja"])
+    pantalla.agregar([ruta])
+    assert pantalla.tabla_mapeo.rowCount() == 1
+    assert pantalla.btn_mapeo.isVisibleTo(pantalla)
+    combo = pantalla.tabla_mapeo.cellWidget(0, 1)
+    combo.setCurrentIndex(combo.findData("efectivo"))
+    pantalla.btn_mapeo.click()
+    assert pantalla.tabla_mapeo.rowCount() == 0
+    assert pantalla.archivos[0].cortes.cortes[0].efectivo == 100000
+
+
+def test_exportar_y_plantilla(pantalla, con, tmp_path):
+    s = sucursales.crear(con, "Suc 1")
+    turnos.crear(con, s, "Matutino")
+    pantalla.spn_anio.setValue(2026)
+    pantalla.cmb_desde.setCurrentIndex(7)
+    pantalla.cmb_hasta.setCurrentIndex(8)
+    salida = pantalla.exportar(tmp_path / "c.xlsx")
+    assert openpyxl.load_workbook(salida).sheetnames == ["08", "09", "Instrucciones"]
+
+    pantalla.cmb_hasta.setCurrentIndex(6)  # julio < agosto
+    assert pantalla.exportar(tmp_path / "d.xlsx") is None
+    assert pantalla.lbl_error_exportar.isVisibleTo(pantalla)
+
+    plantilla = pantalla.descargar_plantilla(tmp_path / "p.xlsx")
+    assert excel_cortes.leer(plantilla).es_plantilla

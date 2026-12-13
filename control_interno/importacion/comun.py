@@ -9,6 +9,10 @@ MESES = {
     "jul": 7, "ago": 8, "sep": 9, "oct": 10, "nov": 11, "dic": 12,
 }
 
+# Plantilla oficial (RF-32): los libros que exporta el programa traen esta hoja con la versión.
+HOJA_INSTRUCCIONES = "Instrucciones"
+VERSION_PLANTILLA = "1"
+
 # "Matutino" / "Mat" / "Vespertino" / "Ves" -> nombre del turno en el programa
 TURNOS = {"mat": "Matutino", "matutino": "Matutino", "ves": "Vespertino", "vespertino": "Vespertino"}
 
@@ -31,8 +35,15 @@ def centavos(valor) -> int:
 
 
 def como_fecha(valor) -> date | None:
+    """Celda -> fecha. Acepta fechas de Excel y texto "dd/mm/aaaa" o "aaaa-mm-dd"."""
     if isinstance(valor, datetime):
         return valor.date()
     if isinstance(valor, date):
         return valor
+    if isinstance(valor, str):
+        for formato in ("%d/%m/%Y", "%Y-%m-%d"):
+            try:
+                return datetime.strptime(valor.strip(), formato).date()
+            except ValueError:
+                pass
     return None
