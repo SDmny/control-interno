@@ -11,7 +11,7 @@ La ERS no tiene historias de usuario (HU); el seguimiento va por RF.
 - **en curso**: ya hay lógica (repos, servicios, importación o informes) con pruebas, pero falta la pantalla o una parte del RF.
 - **hecho**: el contador lo puede usar desde el programa y tiene pruebas.
 
-Revisado el 13/12/2026 con el bloque D (corte del mes y faltantes), 180 pruebas pasando.
+Revisado el 13/12/2026 con el bloque E (concentrado anual y estado de resultados), 230 pruebas pasando.
 
 ## Lo que ya está (base)
 
@@ -29,6 +29,8 @@ Revisado el 13/12/2026 con el bloque D (corte del mes y faltantes), 180 pruebas 
 | Captura del corte con su faltante en una transacción; campo de importe reutilizable | `repos/cortes.py`, `ui/widgets/campo_importe.py` | 7 |
 | Paneles ajustables en ancho (barra lateral, lista y formulario) que recuerdan su tamaño | `ui/widgets/divisor.py` | 7 |
 | Filtro de rango de fechas con mes anterior y siguiente; exportar a Excel la vista en pantalla | `ui/widgets/rango_fechas.py`, `informes/exportar_excel.exportar_vista()` | 8 |
+| Matrices anuales (ventas totales, netas, % y gastos) calculadas al consultar; captura de gastos y estado de resultados por sucursal con cifras manuales marcadas | `repos/concentrado.py`, `repos/resultados.py`, `db/migraciones/004_estado_resultados.sql` | 9 |
+| Abrir un mes del concentrado en Corte del mes desde otra pantalla (señal `abrir_periodo`) y ventana para capturar un importe | `ui/modulos/base.py`, `ui/widgets/dialogo_importe.py` | 9 |
 | Abrir un corte en Registro diario desde otra pantalla (señal `abrir_corte`) y eliminar cortes con confirmación | `ui/modulos/base.py`, `repos/cortes.eliminar()` | 8 |
 
 ## Tabla de RF
@@ -56,23 +58,23 @@ Prioridad según la ERS (Alta / Media).
 | RF-17 | Vista de contexto empresa / sucursal | Alta | D | hecho | Vista general: filtro por sucursal y desglose por corte, día o sucursal. Sucursal: su mes con filtro por turno y desglose por corte, día o turno. Doble clic en un total muestra su detalle. |
 | RF-18 | Columnas del corte del mes | Alta | D | hecho | Fecha, Sucursal / Turno, Cajero, Efectivo, Tarjeta, Transferencia, Vale Dif, Venta total, Salida adicional y Diferencia (con color); nulos como $ 0.00. Exportar la vista a Excel (Ctrl+E). |
 | RF-19 | Tickets de faltantes automáticos | Media | C | hecho | Al guardar, si |diferencia| ≥ umbral se crea la incidencia Por atender en la misma transacción (`repos/cortes.py`). Al editar se ajusta el importe o se quita si ya cuadra y no se había atendido. |
-| RF-20 | Concentrado de ventas totales por mes | Alta | E | en curso | `repos/reportes.ventas_mes()` (cortes + histórico). Falta pantalla Concentrado anual. |
-| RF-21 | Concentrado de ventas netas por mes | Alta | E | pendiente | |
-| RF-22 | Captura y confirmación de gastos mensuales | Alta | E | pendiente | Tabla `resultado_mensual` lista. Falta captura y confirmación. |
-| RF-23 | Totales y edición con advertencia en concentrado | Alta | E | pendiente | Depende de RF-09 para bloquear meses cerrados. |
+| RF-20 | Concentrado de ventas totales por mes | Alta | E | hecho | Pestaña Concentrado anual › Ventas totales (`repos/concentrado.py`): enero a diciembre con total anual y fila de totales; en Vista general una fila por sucursal, en una sucursal su desglose por turno. Año sin operaciones: 12 meses en $0.00. Usa los cortes y, donde no hay, el histórico migrado. |
+| RF-21 | Concentrado de ventas netas por mes | Alta | E | hecho | Ver › Ventas netas y Ventas netas (%). Venta neta = ventas − costo de mercancía − gastos de operación (supuesto, ver nota en el PR); sin captura se muestra “—”. Porcentaje: en Sucursal sobre sus ventas; en Empresa, lo que aporta cada sucursal al neto. Divisor en cero: 0.00 %. |
+| RF-22 | Captura y confirmación de gastos mensuales | Alta | E | hecho | Ver › Gastos de operación: doble clic (o Enter) en la celda captura el gasto; un mes anterior pide “Está modificando los gastos de un mes anterior. ¿Confirma esta acción?”, cancelar deja la celda igual, y queda en la bitácora. Las ventas netas se recalculan solas. |
+| RF-23 | Totales y edición con advertencia en concentrado | Alta | E | hecho | Columna de total anual y fila de totales por mes; las celdas calculadas no se editan. Doble clic en un mes abre su Corte del mes y, si es anterior, advierte antes; un mes ya archivado muestra “Este mes pertenece a un ejercicio cerrado…”. Falta ligarlo al cierre de ejercicio real (RF-09). |
 | RF-24 | Faltantes y sobrantes por día | Alta | D | hecho | Pestaña Faltantes de caja (`repos/faltantes.py`): fecha, sucursal, turno, cajero, importe con signo y color, tipo; filtros de fechas, quincenas, estado, tipo y sucursal; totales de faltantes, sobrantes y neto; exportar a Excel. |
 | RF-25 | Control de estado de faltantes | Alta | D | hecho | Formulario al lado (o ventana con Ctrl+T) con estado y nota; reversible; cada cambio queda en la bitácora. "Ver el corte" lo abre en Registro diario. |
 | RF-26 | Cambio de estado masivo | Media | D | hecho | Casillas (Espacio) o Ctrl/Shift + clic; confirma cuántas cambiarán; una transacción: si una falla no cambia ninguna. Ctrl+M / Ctrl+Shift+M. |
 | RF-27 | Estado y filtro predeterminado en faltantes | Alta | D | hecho | Abre con Por atender del mes en curso; botón "Pendientes del mes" para regresar a esa vista. |
-| RF-28 | Estado de resultados mensual | Alta | E | en curso | `resultados_mes()` y `servicios/resultados.py`; ya sale en el Word. Falta pantalla. |
-| RF-29 | Pre-llenado y confirmación de modificaciones | Alta | E | pendiente | |
+| RF-28 | Estado de resultados mensual | Alta | E | hecho | Pestaña Estado de resultados (solo Vista general; en una sucursal queda deshabilitada con el mensaje de la ERS): una fila por sucursal con ventas, costo, gastos, utilidad y %, igual que el Informe Financiero. “Generar documento” guarda el Word y deja registro en `estado_resultados` y `reportes_generados`. |
+| RF-29 | Pre-llenado y confirmación de modificaciones | Alta | E | hecho | Ventas y utilidad llegan calculadas; al salir de la casilla alterada pregunta “Ha alterado un valor calculado automáticamente…”; sí = cifra manual (fondo turquesa claro, también en la tabla y en el Word), no = vuelve la calculada. “Restaurar” (Ctrl+R) quita las manuales. |
 | RF-30 | Generador de reportes ejecutivos | Alta | F | en curso | El informe Word se genera y tiene pruebas. Falta pantalla Reportes e historial en `reportes_generados`. |
 | RF-31 | Formularios de datos para reportes | Alta | F | en curso | `repos/datos_reporte.py` guarda los renglones de llenado. Falta formulario. |
 | RF-32 | Importación y exportación con plantillas Excel | Alta | B | en curso | Pestaña Importar y exportar: exporta cortes por periodo, descarga plantilla vacía con instrucciones y versión, y al importar una plantilla con errores o de otra versión la rechaza completa. Falta la plantilla de catálogos (sucursales, turnos y cajeros). |
 | RF-33 | Migración desde los Excel actuales | Alta | B | hecho | Varios archivos a la vez, vista previa con filas válidas y con error, columnas no reconocidas con mapeo guardado (`mapeo_importacion`), omitir o reemplazar cortes existentes, todo en una transacción, resumen y filas con error a Excel. |
 | RF-34 | Respaldo y restauración local | Alta | H | pendiente | Tabla `historial_respaldos`; `TODO` al cerrar en `app.py`. |
 | RF-35 | Configuración y variables del sistema | Media | H | pendiente | Valores por omisión ya en `configuracion_sistema`. Falta pantalla. |
-| RF-36 | Atajos de teclado y pistas con Alt | Alta | todos | en curso | Atajos en Registro diario, Corte del mes y Faltantes (tabla en `proceso-desarrollo.md`); menús y botones con letra subrayada (Alt+letra). Faltan las pistas por niveles al soltar Alt, F1 con la lista de atajos, Ctrl+Tab y Ctrl+1..9 para módulos. |
+| RF-36 | Atajos de teclado y pistas con Alt | Alta | todos | en curso | Atajos en Registro diario, Corte del mes, Faltantes, Concentrado anual y Estado de resultados (tabla en `proceso-desarrollo.md`); menús y botones con letra subrayada (Alt+letra). Faltan las pistas por niveles al soltar Alt, F1 con la lista de atajos, Ctrl+Tab y Ctrl+1..9 para módulos. |
 
 ## Fuera de la ERS (pedido del cliente)
 

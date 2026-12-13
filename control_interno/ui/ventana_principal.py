@@ -23,6 +23,7 @@ from control_interno.repos import configuracion, cortes, empresa, sucursales
 from .modulos import CATALOGOS, MODULOS
 from .widgets.divisor import Divisor
 from .modulos.base import Pantalla
+from .modulos.corte_mes import CorteMes
 from .modulos.registro_diario import RegistroDiario
 
 # Menú superior (RF-08). Las opciones que están en CATALOGOS abren su pantalla;
@@ -165,6 +166,7 @@ class VentanaPrincipal(QMainWindow):
         pantalla.datos_cambiados.connect(lambda p=pantalla: self.refrescar(p))
         pantalla.aviso.connect(lambda texto: self.statusBar().showMessage(texto, 5000))
         pantalla.abrir_corte.connect(self.ir_a_corte)
+        pantalla.abrir_periodo.connect(self.ir_a_periodo)
         self.pantallas.append(pantalla)
 
     def abrir(self, opcion: str) -> Pantalla:
@@ -214,6 +216,22 @@ class VentanaPrincipal(QMainWindow):
         registro = next(p for p in self.pantallas if isinstance(p, RegistroDiario))
         self.pestanas.setCurrentWidget(registro)
         registro.abrir(id_registro)
+
+    def ir_a_periodo(self, anio: int, mes: int, id_sucursal: int) -> None:
+        """Abre Corte del mes en ese mes, con el contexto de la sucursal (0 = vista general)."""
+        for i in range(self.barra_lateral.count()):
+            item = self.barra_lateral.item(i)
+            if item.flags() & Qt.ItemIsSelectable and (item.data(Qt.UserRole) or 0) == id_sucursal:
+                self.barra_lateral.setCurrentRow(i)
+                break
+        else:
+            self.statusBar().showMessage(
+                "La sucursal está inactiva. Actívela en Catálogos › Sucursales.", 6000)
+            return
+        self.volver()
+        corte = next(p for p in self.pantallas if isinstance(p, CorteMes))
+        self.pestanas.setCurrentWidget(corte)
+        corte.mostrar_mes(anio, mes)
 
     def volver(self) -> None:
         self.paginas.setCurrentIndex(0)
