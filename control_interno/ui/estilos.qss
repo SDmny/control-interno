@@ -248,6 +248,24 @@ QLabel[estado="cuadra"]   { color: @cuadra; }
 QLabel[estado="faltante"] { color: @faltante; }
 QLabel[estado="sobrante"] { color: @sobrante; }
 
+/* Captura del corte (RF-11 a RF-13) */
+QLineEdit[invalido="true"] { border: 1px solid @faltante; }
+QFrame[rol="diferencia"] {
+    background: @fondo_suave;
+    border: 1px solid @borde;
+    border-radius: 6px;
+}
+QLabel[rol="cifra"] {
+    font-size: 17pt;
+    font-weight: 600;
+}
+QLabel[rol="aviso"] {
+    background: @ciruela_claro;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 10px;
+}
+
 /* Barra de estado */
 QStatusBar {
     background: @fondo;

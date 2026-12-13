@@ -173,4 +173,7 @@ def test_modulos_reciben_contexto(ventana, con):
         if ventana.barra_lateral.item(i).text() == "A":
             ventana.barra_lateral.setCurrentRow(i)
     assert registro.contexto is not None
-    assert "Pendiente" in registro.nota.text()
+    assert registro.contenido.isVisibleTo(registro)       # ya muestra la captura
+    corte_mes = ventana.pestanas.widget(1)                 # un módulo aún sin construir
+    assert corte_mes.contexto == registro.contexto
+    assert "Pendiente" in corte_mes.nota.text()

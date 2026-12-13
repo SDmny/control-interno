@@ -1,0 +1,184 @@
+"""Pantalla Registro diario (RF-10 a RF-14, RF-19) manejada como lo haría el contador."""
+from datetime import date, timedelta
+
+import pytest
+from PySide6.QtCore import QDate
+
+from control_interno.repos import cajeros, cortes, empresa, sucursales, turnos
+from control_interno.ui.ventana_principal import VentanaPrincipal
+
+HOY = date.today()
+
+
+@pytest.fixture
+def ventana(qapp, con):
+    empresa.guardar(con, "Farmacia")
+    s = sucursales.crear(con, "Suc 1")
+    turnos.crear(con, s, "Matutino")
+    turnos.crear(con, s, "Vespertino")
+    cajeros.crear(con, "Ana López", s)
+    v = VentanaPrincipal(con)
+    v.id_sucursal = s
+    yield v
+    v.close()
+
+
+def _elegir_sucursal(v, id_sucursal):
+    for i in range(v.barra_lateral.count()):
+        if v.barra_lateral.item(i).data(256) == id_sucursal:  # Qt.UserRole
+            v.barra_lateral.setCurrentRow(i)
+
+
+@pytest.fixture
+def pantalla(ventana):
+    _elegir_sucursal(ventana, ventana.id_sucursal)
+    p = ventana.pestanas.widget(0)
+    assert p.titulo == "Registro diario"
+    return p
+
+
+def _capturar(p, ventas="8678.50", efectivo="8274", salidas="420", concepto="Garrafones",
+              cajero="Ana López", **otros):
+    p.cajero.setEditText(cajero)
+    p.txt_ventas.setText(ventas)
+    p.txt_efectivo.setText(efectivo)
+    p.txt_salidas.setText(salidas)
+    p.txt_concepto.setText(concepto)
+    for campo, valor in otros.items():
+        getattr(p, f"txt_{campo}").setText(valor)
+
+
+def test_sin_sucursal_pide_elegir_una(ventana):
+    _elegir_sucursal(ventana, None)
+    p = ventana.pestanas.widget(0)
+    assert p.marco_nota.isVisibleTo(p)
+    assert not p.contenido.isVisibleTo(p)
+
+
+def test_formulario_inicia_hoy_con_turnos_de_la_sucursal(pantalla):
+    p = pantalla
+    assert p.fecha.date().toPython() == HOY
+    assert [p.cmb_turno.itemText(i) for i in range(p.cmb_turno.count())] == ["Matutino", "Vespertino"]
+    assert p.fecha.maximumDate().toPython() == HOY  # no deja elegir fechas futuras
+
+
+def test_diferencia_en_vivo_con_color(pantalla):
+    p = pantalla
+    _capturar(p, ventas="1000", efectivo="1000", salidas="", concepto="")
+    assert p.lbl_diferencia.text() == "$ 0.00"
+    assert p.lbl_diferencia.property("estado") == "cuadra"
+    p.txt_efectivo.setText("990")
+    assert p.lbl_diferencia.text() == "-$ 10.00"
+    assert p.lbl_diferencia.property("estado") == "faltante"
+    p.txt_tarjeta.setText("25")
+    assert p.lbl_diferencia.property("estado") == "sobrante"
+    assert p.lbl_recibido.text() == "Recibido: $ 1,015.00"
+
+
+def test_importe_invalido_se_marca_al_escribir(pantalla):
+    p = pantalla
+    p.txt_efectivo.setText("abc")
+    assert p.txt_efectivo.property("invalido") is True
+    assert p.lbl_error.text() == "Ingrese un importe válido igual o mayor a cero."
+    p.txt_efectivo.setText("-5")
+    assert p.txt_efectivo.property("invalido") is True
+    p.txt_efectivo.setText("5")
+    assert p.txt_efectivo.property("invalido") is False
+    assert not p.lbl_error.isVisibleTo(p)
+    p.txt_salidas.setText("-5")  # las salidas sí aceptan negativos (ajustes del Excel)
+    assert p.txt_salidas.property("invalido") is False
+
+
+def test_guardar_corte_crea_faltante_y_pasa_al_siguiente_turno(pantalla, con):
+    p = pantalla
+    _capturar(p)
+    p.btn_guardar.click()
+    assert not p.lbl_error.isVisibleTo(p), p.lbl_error.text()
+    r = con.execute("SELECT * FROM registro_diario").fetchone()
+    assert r["diferencia_corte"] == 1550 and r["concepto_salida"] == "Garrafones"
+    assert con.execute("SELECT importe FROM faltantes_caja").fetchone()[0] == 1550
+    assert p.tabla.rowCount() == 1
+    assert p.tabla.item(0, 5).text() == "Por atender"
+    # queda listo para el vespertino del mismo día
+    assert p.id_actual is None
+    assert p.cmb_turno.currentText() == "Vespertino"
+    assert p.txt_ventas.text() == ""
+
+
+def test_mensajes_de_la_ers(pantalla):
+    p = pantalla
+    _capturar(p, concepto="")
+    p.btn_guardar.click()
+    assert p.lbl_error.text() == "Especifique el motivo de la salida adicional."
+    _capturar(p, cajero="")
+    p.btn_guardar.click()
+    assert p.lbl_error.text() == "Debe seleccionar al cajero responsable del turno."
+
+
+def test_cajero_nuevo_se_registra_solo_si_el_corte_se_guarda(pantalla, con):
+    p = pantalla
+    _capturar(p, cajero="Beto Ruiz", concepto="")  # falta concepto
+    p.btn_guardar.click()
+    assert cajeros.id_por_nombre(con, "Beto Ruiz") is None
+    _capturar(p, cajero="Beto Ruiz")
+    p.btn_guardar.click()
+    id_beto = cajeros.id_por_nombre(con, "Beto Ruiz")
+    assert id_beto is not None
+    assert cajeros.obtener(con, id_beto)["id_sucursal_preferida"] == p.contexto
+
+
+def test_duplicado_avisa_y_abre_para_editar(pantalla, con):
+    p = pantalla
+    _capturar(p)
+    p.btn_guardar.click()
+    id_reg = con.execute("SELECT id_registro FROM registro_diario").fetchone()[0]
+    p.cmb_turno.setCurrentIndex(0)  # vuelve a Matutino, mismo día
+    assert p.aviso_duplicado.isVisibleTo(p)
+    # si aun así guarda, pregunta si lo abre
+    preguntas = []
+    p.confirmar = lambda texto: preguntas.append(texto) or True
+    _capturar(p, ventas="1")
+    p.btn_guardar.click()
+    assert preguntas == [cortes.MSG_DUPLICADO]
+    assert p.id_actual == id_reg
+    assert p.txt_ventas.text() == "8,678.50"   # se cargó el guardado, no lo escrito
+    assert not p.fecha.isEnabled() and not p.cmb_turno.isEnabled()
+
+
+def test_editar_desde_la_lista_y_quitar_faltante(pantalla, con):
+    p = pantalla
+    _capturar(p)
+    p.btn_guardar.click()
+    p.tabla.selectRow(0)
+    assert p.lbl_form.text() == "Editar corte"
+    p.txt_efectivo.setText("8258.50")  # ahora cuadra
+    assert p.lbl_diferencia.property("estado") == "cuadra"
+    p.btn_guardar.click()
+    assert con.execute("SELECT COUNT(*) FROM faltantes_caja").fetchone()[0] == 0
+    assert con.execute("SELECT COUNT(*) FROM registro_diario").fetchone()[0] == 1
+    assert p.tabla.item(0, 5).text() == ""
+
+
+def test_lista_por_mes(pantalla, con):
+    p = pantalla
+    inicio_mes = HOY.replace(day=1)
+    mes_pasado = inicio_mes - timedelta(days=1)
+    p.fecha.setDate(QDate(mes_pasado))
+    _capturar(p)
+    p.btn_guardar.click()
+    assert p.mes == (mes_pasado.year, mes_pasado.month)  # la lista sigue al corte guardado
+    assert p.tabla.rowCount() == 1
+    p.mover_mes(1)
+    assert p.tabla.rowCount() == 0
+    assert not p.btn_mes_sig.isEnabled()  # no hay meses futuros
+
+
+def test_corte_archivado_es_solo_lectura(pantalla, con):
+    p = pantalla
+    _capturar(p)
+    p.btn_guardar.click()
+    con.execute("UPDATE registro_diario SET archivado = 1")
+    p.recargar()
+    p.tabla.selectRow(0)
+    assert not p.btn_guardar.isEnabled()
+    assert p.lbl_error.text() == cortes.MSG_CERRADO
