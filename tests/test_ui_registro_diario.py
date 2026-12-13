@@ -136,13 +136,13 @@ def test_duplicado_avisa_y_abre_para_editar(pantalla, con):
     assert p.aviso_duplicado.isVisibleTo(p)
     # si aun así guarda, pregunta si lo abre
     preguntas = []
-    p.confirmar = lambda texto: preguntas.append(texto) or True
+    p.confirmar = lambda texto, **_: preguntas.append(texto) or True
     _capturar(p, ventas="1")
     p.btn_guardar.click()
     assert preguntas == [cortes.MSG_DUPLICADO]
     assert p.id_actual == id_reg
     assert p.txt_ventas.text() == "8,678.50"   # se cargó el guardado, no lo escrito
-    assert not p.fecha.isEnabled() and not p.cmb_turno.isEnabled()
+    assert p.fecha.isEnabled() and p.cmb_turno.isEnabled()
 
 
 def test_editar_desde_la_lista_y_quitar_faltante(pantalla, con):
@@ -182,3 +182,76 @@ def test_corte_archivado_es_solo_lectura(pantalla, con):
     p.tabla.selectRow(0)
     assert not p.btn_guardar.isEnabled()
     assert p.lbl_error.text() == cortes.MSG_CERRADO
+
+
+# --- cambiar fecha o turno de un corte guardado -----------------------------
+def _guardar_y_abrir(p, con):
+    _capturar(p)
+    p.btn_guardar.click()
+    p.tabla.selectRow(0)
+    return con.execute("SELECT id_registro FROM registro_diario").fetchone()[0]
+
+
+def test_cambiar_turno_pide_confirmacion(pantalla, con):
+    p = pantalla
+    id_reg = _guardar_y_abrir(p, con)
+    preguntas = []
+    p.confirmar = lambda texto, **kw: preguntas.append((texto, kw)) or True
+    p.cmb_turno.setCurrentIndex(1)  # Vespertino
+    p.btn_guardar.click()
+    texto, kw = preguntas[0]
+    assert "Matutino" in texto and "Vespertino" in texto
+    assert kw["si_por_defecto"] is True
+    r = cortes.obtener(con, id_reg)
+    assert r["turno"] == "Vespertino"
+    assert con.execute("SELECT COUNT(*) FROM registro_diario").fetchone()[0] == 1
+
+
+def test_si_no_confirma_no_se_mueve(pantalla, con):
+    p = pantalla
+    id_reg = _guardar_y_abrir(p, con)
+    p.confirmar = lambda texto, **kw: False
+    p.fecha.setDate(p.fecha.date().addDays(-1))
+    p.btn_guardar.click()
+    assert cortes.obtener(con, id_reg)["fecha"] == HOY.isoformat()
+    assert p.id_actual == id_reg  # sigue abierto con lo escrito
+
+
+def test_sin_cambio_de_fecha_ni_turno_no_pregunta(pantalla, con):
+    p = pantalla
+    _guardar_y_abrir(p, con)
+    p.confirmar = lambda *a, **kw: pytest.fail("no debía preguntar")
+    p.txt_efectivo.setText("8000")
+    p.btn_guardar.click()
+    assert not p.lbl_error.isVisibleTo(p)
+
+
+def test_mover_a_turno_ocupado_avisa_sin_preguntar(pantalla, con):
+    p = pantalla
+    _capturar(p)
+    p.btn_guardar.click()               # Matutino
+    _capturar(p)
+    p.btn_guardar.click()               # Vespertino
+    p.tabla.selectRow(0)
+    otro = 1 - p.cmb_turno.currentIndex()
+    p.cmb_turno.setCurrentIndex(otro)
+    assert p.aviso_duplicado.isVisibleTo(p)
+    assert not p.btn_abrir_existente.isVisibleTo(p)
+    p.confirmar = lambda *a, **kw: pytest.fail("no debía preguntar")
+    p.btn_guardar.click()
+    assert "Ya hay otro corte" in p.lbl_error.text()
+
+
+@pytest.mark.parametrize("tecla, esperado", [("Key_Return", True), ("Key_S", True),
+                                             ("Key_N", False), ("Key_Escape", False)])
+def test_confirmacion_con_teclado(pantalla, tecla, esperado):
+    from PySide6.QtCore import Qt, QTimer
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    def contestar():
+        caja = QApplication.activeModalWidget()
+        QTest.keyClick(caja, getattr(Qt, tecla))
+
+    QTimer.singleShot(0, contestar)
+    assert pantalla.confirmar("¿Cambiar?", si="&Sí, cambiar", si_por_defecto=True) is esperado

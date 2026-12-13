@@ -39,6 +39,7 @@ MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto
          "septiembre", "octubre", "noviembre", "diciembre"]
 TEXTO_ESTADO = {EstadoCorte.CUADRA: "Cuadra", EstadoCorte.FALTANTE: "Faltante",
                 EstadoCorte.SOBRANTE: "Sobrante"}
+MSG_OCUPADO = "Ya hay otro corte en ese turno y fecha. Elija otro o edite aquel desde la lista."
 TEXTO_FALTANTE = {"POR_ATENDER": "Por atender", "ATENDIDO": "Atendido"}
 
 
@@ -303,7 +304,6 @@ class RegistroDiario(Pantalla):
         self.fecha.blockSignals(True)
         self.fecha.setDate(QDate(fecha or date.today()))
         self.fecha.blockSignals(False)
-        self._habilitar_origen(True)
         self.cajero.setEditText("")
         for campo in self._montos():
             campo.setText("")
@@ -320,6 +320,7 @@ class RegistroDiario(Pantalla):
             return
         self.id_actual = id_registro
         self.lbl_form.setText("Editar corte")
+        self.fecha.setMaximumDate(QDate.currentDate())
         self.fecha.blockSignals(True)
         self.fecha.setDate(QDate.fromString(r["fecha"], "yyyy-MM-dd"))
         self.fecha.blockSignals(False)
@@ -330,8 +331,6 @@ class RegistroDiario(Pantalla):
             i = self.cmb_turno.count() - 1
         self.cmb_turno.setCurrentIndex(i)
         self.cmb_turno.blockSignals(False)
-        # Sucursal, turno y fecha identifican al corte: no se cambian al editar.
-        self._habilitar_origen(False)
         self.cajero.setEditText(r["cajero"] or "")
         self.txt_ventas.poner(r["total_ventas"])
         self.txt_efectivo.poner(r["total_efectivo"])
@@ -340,7 +339,8 @@ class RegistroDiario(Pantalla):
         self.txt_vale.poner(r["vale_diferencia"])
         self.txt_salidas.poner(r["salida_adicional"])
         self.txt_concepto.setText(r["concepto_salida"] or "")
-        self.aviso_duplicado.hide()
+        self._carga = r  # lo guardado, para saber si cambian fecha o turno
+        self._revisar_duplicado()
         self._mostrar_error(cortes.MSG_CERRADO if r["archivado"] else "")
         self._habilitar_edicion(not r["archivado"])
         self._seleccionar_fila(id_registro)
@@ -362,13 +362,22 @@ class RegistroDiario(Pantalla):
             return
         try:
             d = self.datos()
+            if self.id_actual is not None and cortes.cambia_origen(self._carga, d):
+                # Mover el corte a otra fecha o turno: se valida y luego se confirma.
+                cortes.validar(self.con, d, self.id_actual, cajero_nuevo=d.id_cajero is None)
+                if not self.confirmar(self._pregunta_mover(d), si="&Sí, cambiar",
+                                      si_por_defecto=True):
+                    return
             if self.cajero.nombre() and d.id_cajero is None:
                 # Nombre nuevo (RF-14 con alta al vuelo): se registra solo si lo demás es válido.
                 cortes.validar(self.con, d, self.id_actual, cajero_nuevo=True)
                 d.id_cajero = self.cajero.id_cajero()
             resultado = cortes.guardar(self.con, d, self.id_actual)
         except cortes.CorteDuplicado as e:
-            if self.confirmar(str(e)):
+            if self.id_actual is not None:
+                # Al mover un corte no se abre el otro, para no perder lo que se está editando.
+                self._mostrar_error(MSG_OCUPADO)
+            elif self.confirmar(str(e), si_por_defecto=True):
                 self.editar(e.id_registro)
             return
         except ValueError as e:
@@ -387,6 +396,13 @@ class RegistroDiario(Pantalla):
             self.editar(resultado.id_registro)
 
     # --- apoyo ----------------------------------------------------------------
+    def _pregunta_mover(self, d: cortes.DatosCorte) -> str:
+        antes = date.fromisoformat(self._carga["fecha"]).strftime("%d/%m/%Y")
+        despues = d.fecha.strftime("%d/%m/%Y")
+        return (f"¿Cambiar este corte del {antes} {self._carga['turno']} "
+                f"al {despues} {self.cmb_turno.currentText()}?\n\n"
+                "Enter o S para confirmar; Esc o N para regresar.")
+
     def _cancelar(self) -> None:
         """Descarta lo escrito; si se estaba capturando, conserva la fecha."""
         self.nuevo(self.fecha.date().toPython() if self.id_actual is None else None)
@@ -428,14 +444,19 @@ class RegistroDiario(Pantalla):
             lbl.style().polish(lbl)
 
     def _revisar_duplicado(self) -> None:
-        """RF-10: al elegir turno y fecha avisa si ese corte ya existe."""
-        if self.id_actual is not None or self.contexto is None:
+        """RF-10: al elegir turno y fecha avisa si ese corte ya existe (y no es el que se edita)."""
+        if self.contexto is None:
             self.aviso_duplicado.hide()
             return
         id_turno = self.cmb_turno.currentData()
         existente = (cortes.buscar(self.con, self.contexto, id_turno, self.fecha.date().toPython())
                      if id_turno is not None else None)
+        if existente == self.id_actual:
+            existente = None
         self._id_existente = existente
+        editando = self.id_actual is not None
+        self.lbl_duplicado.setText(MSG_OCUPADO if editando else "Ya hay un corte para este turno y fecha.")
+        self.btn_abrir_existente.setVisible(not editando)
         self.aviso_duplicado.setVisible(existente is not None)
 
     def _abrir_existente(self) -> None:
@@ -453,12 +474,9 @@ class RegistroDiario(Pantalla):
                 self.cmb_turno.setCurrentIndex(i)
                 return
 
-    def _habilitar_origen(self, si: bool) -> None:
-        self.fecha.setEnabled(si)
-        self.cmb_turno.setEnabled(si)
-
     def _habilitar_edicion(self, si: bool) -> None:
-        for w in [self.cajero, self.txt_concepto, self.btn_guardar, *self._montos()]:
+        for w in [self.fecha, self.cmb_turno, self.cajero, self.txt_concepto, self.btn_guardar,
+                  *self._montos()]:
             w.setEnabled(si)
 
     def _texto_guardado(self, g: cortes.Guardado) -> str:

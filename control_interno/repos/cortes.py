@@ -113,9 +113,11 @@ def validar(con: sqlite3.Connection, d: DatosCorte, id_registro: int | None = No
     if d.id_sucursal is None or not con.execute(
             "SELECT 1 FROM sucursal WHERE id_sucursal = ? AND activa = 1", (d.id_sucursal,)).fetchone():
         raise ValueError(MSG_SUCURSAL)
+    # El turno debe estar activo, salvo que sea el que el corte ya tenía.
+    mismo_turno = anterior is not None and anterior["id_turno"] == d.id_turno
     if d.id_turno is None or not con.execute(
-            "SELECT 1 FROM turno WHERE id_turno = ? AND id_sucursal = ? AND activo = 1",
-            (d.id_turno, d.id_sucursal)).fetchone():
+            "SELECT 1 FROM turno WHERE id_turno = ? AND id_sucursal = ? AND (activo = 1 OR ?)",
+            (d.id_turno, d.id_sucursal, int(mismo_turno))).fetchone():
         raise ValueError(MSG_TURNO)
     if d.fecha > hoy:
         raise ValueError(MSG_FECHA_FUTURA)
@@ -158,6 +160,7 @@ def guardar(con: sqlite3.Connection, d: DatosCorte, id_registro: int | None = No
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CAPTURA')
                     """, valores).lastrowid
             else:
+                anterior = obtener(con, id_registro)
                 con.execute(
                     """
                     UPDATE registro_diario SET
@@ -166,14 +169,33 @@ def guardar(con: sqlite3.Connection, d: DatosCorte, id_registro: int | None = No
                         vale_diferencia = ?, salida_adicional = ?, concepto_salida = ?
                     WHERE id_registro = ?
                     """, (*valores, id_registro))
-                if d.fecha.strftime("%Y-%m") < hoy.strftime("%Y-%m"):
-                    con.execute(
-                        "INSERT INTO bitacora (accion, detalles) VALUES ('EDITAR_CORTE_MES_ANTERIOR', ?)",
-                        (f"Corte {id_registro} del {d.fecha.isoformat()}",))
+                _registrar_edicion(con, id_registro, anterior, d, hoy)
             accion = _sincronizar_faltante(con, id_registro, d.diferencia, umbral(con))
     except sqlite3.Error as e:
         raise ValueError(MSG_FALLO) from e
     return Guardado(id_registro, d.diferencia, accion)
+
+
+def cambia_origen(anterior: sqlite3.Row, d: DatosCorte) -> bool:
+    """¿La edición mueve el corte a otra fecha o turno? (la pantalla pide confirmarlo)"""
+    return anterior["fecha"] != d.fecha.isoformat() or anterior["id_turno"] != d.id_turno
+
+
+def _registrar_edicion(con: sqlite3.Connection, id_registro: int, anterior: sqlite3.Row,
+                       d: DatosCorte, hoy: date) -> None:
+    """Bitácora (ERS 3.3.2): cambios de fecha o turno y ediciones de meses anteriores."""
+    mes_actual = hoy.strftime("%Y-%m")
+    if cambia_origen(anterior, d):
+        turno = con.execute("SELECT nombre_turno FROM turno WHERE id_turno = ?",
+                            (d.id_turno,)).fetchone()[0]
+        con.execute(
+            "INSERT INTO bitacora (accion, detalles) VALUES ('CAMBIO_FECHA_TURNO_CORTE', ?)",
+            (f"Corte {id_registro}: {anterior['fecha']} {anterior['turno']} -> "
+             f"{d.fecha.isoformat()} {turno}",))
+    elif d.fecha.strftime("%Y-%m") < mes_actual:
+        con.execute(
+            "INSERT INTO bitacora (accion, detalles) VALUES ('EDITAR_CORTE_MES_ANTERIOR', ?)",
+            (f"Corte {id_registro} del {d.fecha.isoformat()}",))
 
 
 def _sincronizar_faltante(con: sqlite3.Connection, id_registro: int, diferencia: int,

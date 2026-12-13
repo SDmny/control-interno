@@ -12,7 +12,7 @@ Patrón de una pantalla:
 import sqlite3
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QFrame, QLabel, QMessageBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QLabel, QMessageBox, QPushButton, QVBoxLayout, QWidget
 
 from control_interno import NOMBRE_APP
 
@@ -38,6 +38,17 @@ def etiqueta_error() -> QLabel:
     lbl.setWordWrap(True)
     lbl.hide()
     return lbl
+
+
+def caja_confirmacion(padre: QWidget, pregunta: str, si: str = "&Sí",
+                     si_por_defecto: bool = False) -> tuple[QMessageBox, QPushButton]:
+    """Ventana de sí/no en español. La letra con & es su tecla (sin Alt). Regresa (caja, botón sí)."""
+    caja = QMessageBox(QMessageBox.Question, NOMBRE_APP, pregunta, parent=padre)
+    boton_si = caja.addButton(si, QMessageBox.YesRole)
+    boton_no = caja.addButton("&No", QMessageBox.NoRole)
+    caja.setDefaultButton(boton_si if si_por_defecto else boton_no)
+    caja.setEscapeButton(boton_no)
+    return caja, boton_si
 
 
 class Pantalla(QWidget):
@@ -96,10 +107,12 @@ class Pantalla(QWidget):
         self.contexto = id_sucursal
         self.al_cambiar_contexto()
 
-    def confirmar(self, pregunta: str) -> bool:
-        resp = QMessageBox.question(self, NOMBRE_APP, pregunta,
-                                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
-        return resp == QMessageBox.Yes
+    def confirmar(self, pregunta: str, si: str = "&Sí", si_por_defecto: bool = False) -> bool:
+        """Pregunta sí/no. Se contesta con clic o con teclado: S o N, Esc = no,
+        Enter = el botón por omisión (no, salvo si_por_defecto)."""
+        caja, boton_si = caja_confirmacion(self, pregunta, si, si_por_defecto)
+        caja.exec()
+        return caja.clickedButton() is boton_si
 
     def _pintar_nota(self) -> None:
         if self.necesita_sucursal and self.contexto is None:

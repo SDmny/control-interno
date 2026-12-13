@@ -197,3 +197,42 @@ def test_restriccion_unique_sigue_en_la_base(con, base):
     with pytest.raises(sqlite3.IntegrityError):
         con.execute("INSERT INTO registro_diario (id_sucursal, id_turno, fecha) VALUES (?, ?, ?)",
                     (base["suc"], base["mat"], "2026-12-12"))
+
+
+# --- cambiar fecha o turno de un corte guardado -----------------------------
+def test_cambiar_fecha_y_turno_conserva_el_corte_y_su_faltante(con, base):
+    g = cortes.guardar(con, _datos(base), hoy=HOY)
+    nuevo = _datos(base, id_turno=base["ves"], fecha=date(2026, 12, 11))
+    assert cortes.cambia_origen(cortes.obtener(con, g.id_registro), nuevo)
+    cortes.guardar(con, nuevo, g.id_registro, hoy=HOY)
+    r = cortes.obtener(con, g.id_registro)
+    assert (r["fecha"], r["id_turno"]) == ("2026-12-11", base["ves"])
+    assert _faltante(con, g.id_registro) is not None
+    assert con.execute("SELECT COUNT(*) FROM registro_diario").fetchone()[0] == 1
+    fila = con.execute("SELECT accion, detalles FROM bitacora").fetchone()
+    assert fila["accion"] == "CAMBIO_FECHA_TURNO_CORTE"
+    assert "2026-12-12 Matutino -> 2026-12-11 Vespertino" in fila["detalles"]
+
+
+def test_no_se_puede_mover_a_un_turno_y_fecha_ocupados(con, base):
+    g = cortes.guardar(con, _datos(base), hoy=HOY)
+    otro = cortes.guardar(con, _datos(base, id_turno=base["ves"]), hoy=HOY)
+    with pytest.raises(cortes.CorteDuplicado) as e:
+        cortes.guardar(con, _datos(base, id_turno=base["ves"]), g.id_registro, hoy=HOY)
+    assert e.value.id_registro == otro.id_registro
+
+
+def test_no_se_puede_mover_a_fecha_futura(con, base):
+    g = cortes.guardar(con, _datos(base), hoy=HOY)
+    with pytest.raises(ValueError, match="posterior a hoy"):
+        cortes.guardar(con, _datos(base, fecha=date(2026, 12, 20)), g.id_registro, hoy=HOY)
+
+
+def test_turno_inactivo_se_conserva_al_editar(con, base):
+    g = cortes.guardar(con, _datos(base), hoy=HOY)
+    turnos.cambiar_estado(con, base["mat"], False)
+    cortes.guardar(con, _datos(base, ventas=1), g.id_registro, hoy=HOY)
+    # pero no se puede mover otro corte a ese turno inactivo
+    g2 = cortes.guardar(con, _datos(base, id_turno=base["ves"]), hoy=HOY)
+    with pytest.raises(ValueError, match="turno activo"):
+        cortes.guardar(con, _datos(base, fecha=date(2026, 12, 1)), g2.id_registro, hoy=HOY)

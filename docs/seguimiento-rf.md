@@ -11,7 +11,7 @@ La ERS no tiene historias de usuario (HU); el seguimiento va por RF.
 - **en curso**: ya hay lógica (repos, servicios, importación o informes) con pruebas, pero falta la pantalla o una parte del RF.
 - **hecho**: el contador lo puede usar desde el programa y tiene pruebas.
 
-Revisado el 13/12/2026 con el bloque C (registro diario), 113 pruebas pasando.
+Revisado el 13/12/2026 con el bloque C (registro diario), 125 pruebas pasando.
 
 ## Lo que ya está (base)
 
@@ -43,7 +43,7 @@ Prioridad según la ERS (Alta / Media).
 | RF-07 | Gestión de cajeros / responsables | Alta | A | hecho | Catálogos › Cajeros: nombre y sucursal preferida (sin turno), búsqueda con autocompletado, editar, activar/desactivar, eliminar solo sin cortes. |
 | RF-08 | Menú principal y barra lateral de contexto | Alta | A | hecho | El menú abre Empresa y Catálogos (Ctrl+E, Ctrl+1..3) con "Volver a los módulos"; la barra lateral se actualiza al cambiar sucursales. Perfil, Cierre, Respaldos y Configuración se conectan con sus bloques (G, H). |
 | RF-09 | Cierre de ejercicio contable | Alta | H | pendiente | Existe la columna `archivado`. Falta tabla de ejercicios, respaldo previo y bloqueo de meses cerrados. |
-| RF-10 | Origen de operación | Alta | C | hecho | Pestaña Registro diario: sucursal de la barra lateral, turno activo y fecha (hoy por omisión, sin fechas futuras). Avisa al elegir un turno y fecha ya capturados y ofrece abrirlo. Falta impedir fechas anteriores al último cierre (llega con RF-09). |
+| RF-10 | Origen de operación | Alta | C | hecho | Pestaña Registro diario: sucursal de la barra lateral, turno activo y fecha (hoy por omisión, sin fechas futuras). Avisa al elegir un turno y fecha ya capturados y ofrece abrirlo. Un corte guardado se puede mover a otra fecha o turno con confirmación (Enter/S o Esc/N) y queda en la bitácora. Falta impedir fechas anteriores al último cierre (llega con RF-09). |
 | RF-11 | Desglose por método de pago | Alta | C | hecho | Efectivo, tarjeta, transferencia y Vale Dif con `CampoImporte`: se marca en rojo al escribir un importe inválido o negativo (el vale sí acepta negativos). |
 | RF-12 | Ventas totales y salidas adicionales | Alta | C | hecho | Venta total, salida adicional y concepto (obligatorio si la salida es mayor a $0; las salidas negativas del Excel se aceptan). |
 | RF-13 | Diferencia en corte | Alta | C | hecho | Se recalcula al escribir y se pinta verde (cuadra), rojo (faltante) o azul (sobrante), en el formulario y en la lista del mes. |
