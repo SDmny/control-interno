@@ -163,3 +163,46 @@ def plantilla_cortes(con, anio: int, mes: int, salida: Path | str) -> Path:
     salida = Path(salida)
     _libro(con, anio, [mes], con_datos=False).save(salida)
     return salida
+
+
+def exportar_vista(titulo: str, subtitulo: str, columnas: list[str], filas: list[list],
+                   salida: Path | str, totales: list | None = None,
+                   importes: set[int] | None = None) -> Path:
+    """Exporta la tabla que se ve en pantalla (Corte del mes, Faltantes) a una hoja de Excel.
+
+    filas: valores tal cual (texto, fechas o importes en centavos). Las columnas de `importes`
+    se escriben en pesos con formato de moneda; un importe vacío se escribe como 0 (RF-18).
+    """
+    salida = Path(salida)
+    importes = importes or set()
+    libro = openpyxl.Workbook()
+    hoja = libro.active
+    hoja.title = "Vista"
+    hoja["A1"] = titulo
+    hoja["A1"].font = Font(bold=True, size=12)
+    hoja["A2"] = subtitulo
+    for c, nombre in enumerate(columnas, start=1):
+        celda = hoja.cell(4, c, nombre)
+        celda.font = Font(bold=True)
+        celda.fill = _ENCABEZADO
+        hoja.column_dimensions[get_column_letter(c)].width = max(12, len(nombre) + 2)
+
+    def escribir(fila_excel: int, valores: list, negrita: bool = False) -> None:
+        for c, valor in enumerate(valores, start=1):
+            if c - 1 in importes:
+                valor = (valor or 0) / 100
+            celda = hoja.cell(fila_excel, c, valor)
+            if c - 1 in importes:
+                celda.number_format = FORMATO
+            elif isinstance(valor, date):
+                celda.number_format = "dd/mm/yyyy"
+            if negrita:
+                celda.font = Font(bold=True)
+
+    for i, valores in enumerate(filas, start=5):
+        escribir(i, valores)
+    if totales is not None:
+        escribir(5 + len(filas), totales, negrita=True)
+    hoja.freeze_panes = "A5"
+    libro.save(salida)
+    return salida

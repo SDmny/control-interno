@@ -18,11 +18,12 @@ from PySide6.QtWidgets import (
 )
 
 from control_interno import NOMBRE_APP
-from control_interno.repos import configuracion, empresa, sucursales
+from control_interno.repos import configuracion, cortes, empresa, sucursales
 
 from .modulos import CATALOGOS, MODULOS
 from .widgets.divisor import Divisor
 from .modulos.base import Pantalla
+from .modulos.registro_diario import RegistroDiario
 
 # Menú superior (RF-08). Las opciones que están en CATALOGOS abren su pantalla;
 # las demás todavía avisan que están pendientes.
@@ -33,6 +34,10 @@ MENUS = {
     "Respaldos": ["Respaldar ahora", "Restaurar respaldo"],
     "Configuración": ["Parámetros del sistema"],
 }
+# Letra de cada menú con Alt (Alt+E abre Empresa, etc.).
+TITULOS_MENU = {"Empresa": "&Empresa", "Catálogos": "&Catálogos",
+                "Cierre de ejercicio": "C&ierre de ejercicio", "Respaldos": "&Respaldos",
+                "Configuración": "C&onfiguración"}
 
 
 class VentanaPrincipal(QMainWindow):
@@ -52,7 +57,7 @@ class VentanaPrincipal(QMainWindow):
     def _crear_menu(self) -> None:
         self.acciones = {}
         for titulo, opciones in MENUS.items():
-            menu = self.menuBar().addMenu(titulo)
+            menu = self.menuBar().addMenu(TITULOS_MENU[titulo])
             for opcion in opciones:
                 accion = menu.addAction(opcion)
                 if opcion in CATALOGOS:
@@ -60,7 +65,7 @@ class VentanaPrincipal(QMainWindow):
                 else:
                     accion.triggered.connect(lambda _=False, o=opcion: self._pendiente(o))
                 self.acciones[opcion] = accion
-        self.acciones["Datos de la empresa"].setShortcut(QKeySequence("Ctrl+E"))
+        # Ctrl+E es "Exportar a Excel la vista actual" (RF-36); la empresa se abre con Alt+E.
         self.acciones["Sucursales"].setShortcut(QKeySequence("Ctrl+1"))
         self.acciones["Turnos"].setShortcut(QKeySequence("Ctrl+2"))
         self.acciones["Cajeros"].setShortcut(QKeySequence("Ctrl+3"))
@@ -159,6 +164,7 @@ class VentanaPrincipal(QMainWindow):
         pantalla.cambiar_contexto(getattr(self, "_contexto", None))
         pantalla.datos_cambiados.connect(lambda p=pantalla: self.refrescar(p))
         pantalla.aviso.connect(lambda texto: self.statusBar().showMessage(texto, 5000))
+        pantalla.abrir_corte.connect(self.ir_a_corte)
         self.pantallas.append(pantalla)
 
     def abrir(self, opcion: str) -> Pantalla:
@@ -190,6 +196,24 @@ class VentanaPrincipal(QMainWindow):
             self.paginas.addWidget(pagina)
         self.paginas.setCurrentWidget(pagina)
         return pagina.pantalla
+
+    def ir_a_corte(self, id_registro: int) -> None:
+        """Abre un corte en Registro diario: elige su sucursal en la barra lateral y la pestaña."""
+        r = cortes.obtener(self.con, id_registro)
+        if r is None:
+            return
+        for i in range(self.barra_lateral.count()):
+            if self.barra_lateral.item(i).data(Qt.UserRole) == r["id_sucursal"]:
+                self.barra_lateral.setCurrentRow(i)
+                break
+        else:
+            self.statusBar().showMessage(
+                "La sucursal de este corte está inactiva. Actívela en Catálogos › Sucursales.", 6000)
+            return
+        self.volver()
+        registro = next(p for p in self.pantallas if isinstance(p, RegistroDiario))
+        self.pestanas.setCurrentWidget(registro)
+        registro.abrir(id_registro)
 
     def volver(self) -> None:
         self.paginas.setCurrentIndex(0)

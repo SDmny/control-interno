@@ -285,3 +285,11 @@ QSplitter::handle { background: transparent; }
 QSplitter::handle:hover { background: @turquesa_claro; }
 #divisorPrincipal::handle { background: @borde; }
 #divisorPrincipal::handle:hover { background: @turquesa; }
+
+/* Fila de totales fija (Corte del mes) */
+#filaTotales {
+    background: @fondo_suave;
+    border: none;
+    border-top: 2px solid @ciruela_claro;
+    border-radius: 0;
+}
