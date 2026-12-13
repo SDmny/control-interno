@@ -88,7 +88,9 @@ def listar_mes(con: sqlite3.Connection, id_sucursal: int, anio: int, mes: int) -
     return con.execute(
         """
         SELECT r.id_registro, r.fecha, t.nombre_turno AS turno, c.nombre AS cajero,
-               r.total_ventas, r.diferencia_corte, r.origen, r.archivado,
+               r.total_ventas, r.total_efectivo, r.total_tarjeta, r.total_transferencia,
+               r.vale_diferencia, r.salida_adicional, r.concepto_salida,
+               r.diferencia_corte, r.origen, r.archivado,
                f.estado AS estado_faltante
         FROM registro_diario r
         JOIN turno t USING (id_turno)

@@ -11,7 +11,7 @@ La ERS no tiene historias de usuario (HU); el seguimiento va por RF.
 - **en curso**: ya hay lógica (repos, servicios, importación o informes) con pruebas, pero falta la pantalla o una parte del RF.
 - **hecho**: el contador lo puede usar desde el programa y tiene pruebas.
 
-Revisado el 13/12/2026 con el bloque C (registro diario), 125 pruebas pasando.
+Revisado el 13/12/2026 con el bloque C (registro diario), 129 pruebas pasando.
 
 ## Lo que ya está (base)
 
@@ -27,6 +27,7 @@ Revisado el 13/12/2026 con el bloque C (registro diario), 125 pruebas pasando.
 | Exportación de cortes a Excel con el formato del libro actual | `informes/exportar_excel.py` | 3 |
 | Flujo de importación sin Qt: analizar, importar en una transacción, exportar errores | `importacion/proceso.py` | 6 |
 | Captura del corte con su faltante en una transacción; campo de importe reutilizable | `repos/cortes.py`, `ui/widgets/campo_importe.py` | 7 |
+| Paneles ajustables en ancho (barra lateral, lista y formulario) que recuerdan su tamaño | `ui/widgets/divisor.py` | 7 |
 
 ## Tabla de RF
 

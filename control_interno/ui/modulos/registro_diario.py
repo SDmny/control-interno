@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
     QDateEdit,
+    QDialog,
     QFormLayout,
     QFrame,
     QGridLayout,
@@ -26,11 +27,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from control_interno.repos import cajeros, cortes, sucursales, turnos
+from control_interno.repos import cajeros, configuracion, cortes, sucursales, turnos
 from control_interno.servicios.corte import EstadoCorte, calcular_diferencia, estado
 from control_interno.servicios.dinero import formato_mxn
 from control_interno.ui import tema
 from control_interno.ui.widgets.campo_importe import CampoImporte
+from control_interno.ui.widgets.divisor import Divisor
 from control_interno.ui.widgets.selector_cajero import SelectorCajero
 
 from .base import Pantalla, etiqueta_error, seccion
@@ -39,6 +41,13 @@ MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto
          "septiembre", "octubre", "noviembre", "diciembre"]
 TEXTO_ESTADO = {EstadoCorte.CUADRA: "Cuadra", EstadoCorte.FALTANTE: "Faltante",
                 EstadoCorte.SOBRANTE: "Sobrante"}
+# Columnas de la lista. En la vista lateral solo se ven las de VISTA_LATERAL.
+COLUMNAS = ["Fecha", "Turno", "Cajero", "Venta total", "Efectivo", "Tarjeta", "Transferencia",
+            "Vale Dif", "Salidas", "Concepto", "Diferencia", "Faltante"]
+COL_DIFERENCIA, COL_FALTANTE = 10, 11
+COLS_IMPORTE = {3, 4, 5, 6, 7, 8, 10}
+VISTA_LATERAL = {0, 1, 2, 3, 10, 11}
+CLAVE_VISTA = "ui_registro_diario_vista"
 MSG_OCUPADO = "Ya hay otro corte en ese turno y fecha. Elija otro o edite aquel desde la lista."
 TEXTO_FALTANTE = {"POR_ATENDER": "Por atender", "ATENDIDO": "Atendido"}
 
@@ -63,17 +72,29 @@ class RegistroDiario(Pantalla):
         capa_nota.addWidget(self.nota)
         self.cuerpo.addWidget(self.marco_nota)
 
-        self.contenido = QWidget()
-        fila = QHBoxLayout(self.contenido)
-        fila.setContentsMargins(0, 0, 0, 0)
-        fila.setSpacing(14)
-        fila.addWidget(self._crear_lista(), 3)
-        fila.addWidget(self._crear_formulario(), 2)
+        # Lista y formulario con divisor ajustable (vista lateral).
+        self.contenido = Divisor(self.con, "registro_diario")
+        self.contenido.addWidget(self._crear_lista())
+        self.marco_form = self._crear_formulario()
+        self.contenido.addWidget(self.marco_form)
+        self.contenido.setStretchFactor(0, 3)
+        self.contenido.setStretchFactor(1, 2)
+        self.contenido.recuperar()
         self.cuerpo.addWidget(self.contenido, 1)
-        self.cuerpo.addStretch()
+
+        # Vista de tabla: el formulario se abre en una ventana encima de la tabla.
+        self.dialogo = QDialog(self)
+        self.dialogo.setModal(True)
+        self.dialogo.setMinimumWidth(440)
+        capa_dialogo = QVBoxLayout(self.dialogo)
+        capa_dialogo.setContentsMargins(0, 0, 0, 0)
+        QShortcut(QKeySequence("Ctrl+S"), self.dialogo, activated=self.guardar)
 
         QShortcut(QKeySequence("Ctrl+S"), self, activated=self.guardar)
-        QShortcut(QKeySequence("Ctrl+N"), self, activated=lambda: self.nuevo())
+        QShortcut(QKeySequence("Ctrl+N"), self, activated=self._nuevo_desde_boton)
+        self.vista_tabla = False
+        if self.con is not None and configuracion.leer(self.con, CLAVE_VISTA) == "tabla":
+            self.btn_vista.setChecked(True)  # llama a cambiar_vista
         self.al_cambiar_contexto()
 
     def _crear_lista(self) -> QFrame:
@@ -93,14 +114,20 @@ class RegistroDiario(Pantalla):
         self.btn_mes_sig.clicked.connect(lambda: self.mover_mes(1))
         barra.addWidget(self.btn_mes_sig)
         barra.addStretch()
+        self.btn_vista = QPushButton("Ver tabla completa")
+        self.btn_vista.setProperty("secundario", True)
+        self.btn_vista.setCheckable(True)
+        self.btn_vista.setToolTip("Alterna entre el formulario al lado y la tabla a todo lo ancho "
+                                  "con el formulario en una ventana emergente.")
+        self.btn_vista.toggled.connect(self.cambiar_vista)
+        barra.addWidget(self.btn_vista)
         self.btn_nuevo = QPushButton("Nuevo corte")
-        self.btn_nuevo.clicked.connect(lambda: self.nuevo())
+        self.btn_nuevo.clicked.connect(self._nuevo_desde_boton)
         barra.addWidget(self.btn_nuevo)
         capa.addLayout(barra)
 
-        self.tabla = QTableWidget(0, 6)
-        self.tabla.setHorizontalHeaderLabels(
-            ["Fecha", "Turno", "Cajero", "Venta total", "Diferencia", "Faltante"])
+        self.tabla = QTableWidget(0, len(COLUMNAS))
+        self.tabla.setHorizontalHeaderLabels(COLUMNAS)
         self.tabla.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.tabla.setSelectionMode(QAbstractItemView.SingleSelection)
         self.tabla.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -110,7 +137,9 @@ class RegistroDiario(Pantalla):
         cabecera.setSectionResizeMode(QHeaderView.ResizeToContents)
         cabecera.setSectionResizeMode(2, QHeaderView.Stretch)
         self.tabla.itemSelectionChanged.connect(self._seleccion_cambiada)
+        self.tabla.cellDoubleClicked.connect(lambda fila, _col: self._doble_clic(fila))
         capa.addWidget(self.tabla, 1)
+        self._columnas_visibles()
         self.lbl_conteo = QLabel()
         self.lbl_conteo.setProperty("rol", "subtitulo")
         capa.addWidget(self.lbl_conteo)
@@ -246,14 +275,17 @@ class RegistroDiario(Pantalla):
         for r, f in enumerate(filas):
             dif = f["diferencia_corte"]
             valores = [date.fromisoformat(f["fecha"]).strftime("%d/%m/%Y"), f["turno"],
-                       f["cajero"] or "—", formato_mxn(f["total_ventas"]), formato_mxn(dif),
-                       TEXTO_FALTANTE.get(f["estado_faltante"], "")]
+                       f["cajero"] or "—", formato_mxn(f["total_ventas"]),
+                       formato_mxn(f["total_efectivo"]), formato_mxn(f["total_tarjeta"]),
+                       formato_mxn(f["total_transferencia"]), formato_mxn(f["vale_diferencia"]),
+                       formato_mxn(f["salida_adicional"]), f["concepto_salida"] or "",
+                       formato_mxn(dif), TEXTO_FALTANTE.get(f["estado_faltante"], "")]
             for c, valor in enumerate(valores):
                 item = QTableWidgetItem(valor)
                 item.setData(Qt.UserRole, f["id_registro"])
-                if c in (3, 4):
+                if c in COLS_IMPORTE:
                     item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
-                if c == 4:
+                if c == COL_DIFERENCIA:
                     item.setForeground(QColor(tema.COLORES[estado(dif).value]))
                 self.tabla.setItem(r, c, item)
         self.tabla.blockSignals(False)
@@ -394,6 +426,7 @@ class RegistroDiario(Pantalla):
             self._siguiente_turno_libre()
         else:
             self.editar(resultado.id_registro)
+        self.dialogo.accept()  # en la vista de tabla, la ventana se cierra al guardar
 
     # --- apoyo ----------------------------------------------------------------
     def _pregunta_mover(self, d: cortes.DatosCorte) -> str:
@@ -403,8 +436,48 @@ class RegistroDiario(Pantalla):
                 f"al {despues} {self.cmb_turno.currentText()}?\n\n"
                 "Enter o S para confirmar; Esc o N para regresar.")
 
+    # --- vistas -----------------------------------------------------------------
+    def cambiar_vista(self, tabla: bool) -> None:
+        """Lateral (lista + formulario) o tabla completa con el formulario en ventana emergente."""
+        self.vista_tabla = tabla
+        self.btn_vista.setText("Ver formulario al lado" if tabla else "Ver tabla completa")
+        if tabla:
+            self.dialogo.layout().addWidget(self.marco_form)
+        else:
+            self.dialogo.reject()
+            self.contenido.insertWidget(1, self.marco_form)
+            self.contenido.recuperar()
+        self.marco_form.show()
+        self._columnas_visibles()
+        if self.con is not None:
+            configuracion.escribir(self.con, CLAVE_VISTA, "tabla" if tabla else "lateral")
+
+    def _columnas_visibles(self) -> None:
+        for c in range(len(COLUMNAS)):
+            self.tabla.setColumnHidden(c, not getattr(self, "vista_tabla", False)
+                                       and c not in VISTA_LATERAL)
+        cabecera = self.tabla.horizontalHeader()
+        cabecera.setSectionResizeMode(2, QHeaderView.Stretch)
+        cabecera.setSectionResizeMode(9, QHeaderView.Stretch if getattr(self, "vista_tabla", False)
+                                      else QHeaderView.ResizeToContents)
+
+    def _nuevo_desde_boton(self) -> None:
+        self.nuevo()
+        if self.vista_tabla and self.contexto is not None:
+            self._abrir_dialogo()
+
+    def _doble_clic(self, fila: int) -> None:
+        self.editar(self.tabla.item(fila, 0).data(Qt.UserRole))
+        if self.vista_tabla:
+            self._abrir_dialogo()
+
+    def _abrir_dialogo(self) -> None:
+        self.dialogo.setWindowTitle(self.lbl_form.text())
+        self.dialogo.open()  # ventana modal encima de la tabla; Esc la cierra sin guardar
+
     def _cancelar(self) -> None:
         """Descarta lo escrito; si se estaba capturando, conserva la fecha."""
+        self.dialogo.reject()
         self.nuevo(self.fecha.date().toPython() if self.id_actual is None else None)
 
     def _montos(self) -> list[CampoImporte]:

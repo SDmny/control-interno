@@ -21,6 +21,7 @@ from control_interno import NOMBRE_APP
 from control_interno.repos import configuracion, empresa, sucursales
 
 from .modulos import CATALOGOS, MODULOS
+from .widgets.divisor import Divisor
 from .modulos.base import Pantalla
 
 # Menú superior (RF-08). Las opciones que están en CATALOGOS abren su pantalla;
@@ -65,15 +66,16 @@ class VentanaPrincipal(QMainWindow):
         self.acciones["Cajeros"].setShortcut(QKeySequence("Ctrl+3"))
 
     def _crear_cuerpo(self) -> None:
-        central = QWidget()
-        capa = QHBoxLayout(central)
-        capa.setContentsMargins(0, 0, 0, 0)
-        capa.setSpacing(0)
+        # Barra lateral y contenido separados por un divisor que se puede arrastrar.
+        central = Divisor(self.con, "lateral")
+        central.setObjectName("divisorPrincipal")
+        central.setHandleWidth(3)
 
         lateral = QWidget()
         lateral.setObjectName("panelLateral")
         lateral.setAttribute(Qt.WA_StyledBackground, True)
-        lateral.setFixedWidth(230)
+        lateral.setMinimumWidth(170)
+        lateral.setMaximumWidth(420)
         capa_lateral = QVBoxLayout(lateral)
         capa_lateral.setContentsMargins(0, 0, 0, 8)
         capa_lateral.setSpacing(0)
@@ -90,7 +92,7 @@ class VentanaPrincipal(QMainWindow):
         self.barra_lateral.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.barra_lateral.currentItemChanged.connect(self._contexto_cambiado)
         capa_lateral.addWidget(self.barra_lateral)
-        capa.addWidget(lateral)
+        central.addWidget(lateral)
 
         # Página 0: pestañas de módulos. Las pantallas del menú (catálogos) se muestran
         # en su propia página, con "Volver" para regresar a los módulos.
@@ -104,7 +106,11 @@ class VentanaPrincipal(QMainWindow):
             self._conectar(pantalla)
             self.pestanas.addTab(pantalla, pantalla.titulo)
         self._paginas_menu: dict[type, QWidget] = {}
-        capa.addWidget(self.paginas, 1)
+        central.addWidget(self.paginas)
+        central.setStretchFactor(1, 1)
+        central.setSizes([230, 1050])
+        central.recuperar()
+        self.divisor = central
 
         self.setCentralWidget(central)
 

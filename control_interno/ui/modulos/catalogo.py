@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from control_interno.ui import tema
+from control_interno.ui.widgets.divisor import Divisor
 
 from .base import Pantalla, etiqueta_error, seccion
 
@@ -76,8 +77,7 @@ class PantallaCatalogo(Pantalla):
     # --- construcción ---------------------------------------------------------
     def construir(self) -> None:
         self.id_actual: int | None = None
-        fila = QHBoxLayout()
-        fila.setSpacing(14)
+        fila = Divisor(self.con, f"catalogo_{self.singular}")  # lista | formulario, ajustable
 
         marco_lista, capa_lista = seccion()
         barra = QHBoxLayout()
@@ -111,7 +111,7 @@ class PantallaCatalogo(Pantalla):
         self.lbl_conteo = QLabel()
         self.lbl_conteo.setProperty("rol", "subtitulo")
         capa_lista.addWidget(self.lbl_conteo)
-        fila.addWidget(marco_lista, 3)
+        fila.addWidget(marco_lista)
 
         marco_form, capa_form = seccion()
         marco_form.setMinimumWidth(320)
@@ -151,9 +151,13 @@ class PantallaCatalogo(Pantalla):
         acciones.addStretch()
         capa_form.addLayout(acciones)
         capa_form.addStretch()
-        fila.addWidget(marco_form, 2)
+        fila.addWidget(marco_form)
+        fila.setStretchFactor(0, 3)
+        fila.setStretchFactor(1, 2)
+        fila.recuperar()
+        self.divisor = fila
 
-        self.cuerpo.addLayout(fila, 1)
+        self.cuerpo.addWidget(fila, 1)
         self.recargar()
         self.nuevo()
 

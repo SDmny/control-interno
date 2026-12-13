@@ -5,6 +5,7 @@ import pytest
 from PySide6.QtCore import QDate
 
 from control_interno.repos import cajeros, cortes, empresa, sucursales, turnos
+from control_interno.ui.modulos.registro_diario import COL_FALTANTE
 from control_interno.ui.ventana_principal import VentanaPrincipal
 
 HOY = date.today()
@@ -98,7 +99,7 @@ def test_guardar_corte_crea_faltante_y_pasa_al_siguiente_turno(pantalla, con):
     assert r["diferencia_corte"] == 1550 and r["concepto_salida"] == "Garrafones"
     assert con.execute("SELECT importe FROM faltantes_caja").fetchone()[0] == 1550
     assert p.tabla.rowCount() == 1
-    assert p.tabla.item(0, 5).text() == "Por atender"
+    assert p.tabla.item(0, COL_FALTANTE).text() == "Por atender"
     # queda listo para el vespertino del mismo día
     assert p.id_actual is None
     assert p.cmb_turno.currentText() == "Vespertino"
@@ -156,7 +157,7 @@ def test_editar_desde_la_lista_y_quitar_faltante(pantalla, con):
     p.btn_guardar.click()
     assert con.execute("SELECT COUNT(*) FROM faltantes_caja").fetchone()[0] == 0
     assert con.execute("SELECT COUNT(*) FROM registro_diario").fetchone()[0] == 1
-    assert p.tabla.item(0, 5).text() == ""
+    assert p.tabla.item(0, COL_FALTANTE).text() == ""
 
 
 def test_lista_por_mes(pantalla, con):
@@ -255,3 +256,61 @@ def test_confirmacion_con_teclado(pantalla, tecla, esperado):
 
     QTimer.singleShot(0, contestar)
     assert pantalla.confirmar("¿Cambiar?", si="&Sí, cambiar", si_por_defecto=True) is esperado
+
+
+# --- paneles ajustables y vista de tabla ---------------------------------------
+def test_paneles_ajustables_y_se_recuerdan(qapp, con, ventana, pantalla):
+    from control_interno.repos import configuracion
+    assert ventana.divisor.count() == 2           # barra lateral | contenido
+    assert pantalla.contenido.count() == 2        # lista | formulario
+    ventana.divisor.setSizes([300, 900])
+    ventana.divisor.guardar()
+    assert configuracion.leer(con, "ui_divisor_lateral")
+    otra = VentanaPrincipal(con)
+    assert otra.divisor.sizes()[0] == ventana.divisor.sizes()[0]
+    otra.close()
+
+
+def test_vista_tabla_muestra_mas_columnas_y_formulario_emergente(pantalla, con):
+    p = pantalla
+    _capturar(p)
+    p.btn_guardar.click()
+    assert p.tabla.isColumnHidden(4)              # Efectivo oculto en la vista lateral
+    p.btn_vista.click()
+    assert p.vista_tabla
+    assert not p.tabla.isColumnHidden(4) and not p.tabla.isColumnHidden(9)
+    assert p.contenido.count() == 1               # el formulario ya no está al lado
+    # Nuevo corte abre la ventana emergente
+    p.btn_nuevo.click()
+    assert p.dialogo.isVisible()
+    assert p.dialogo.windowTitle() == "Nuevo corte"
+    _capturar(p)
+    p.btn_guardar.click()                         # Vespertino
+    assert not p.dialogo.isVisible()              # se cierra al guardar
+    assert p.tabla.rowCount() == 2
+
+
+def test_doble_clic_abre_para_editar_y_esc_cierra(pantalla, con):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    p = pantalla
+    _capturar(p)
+    p.btn_guardar.click()
+    p.btn_vista.click()
+    p.tabla.selectRow(0)
+    assert not p.dialogo.isVisible()              # un clic solo selecciona
+    p.tabla.cellDoubleClicked.emit(0, 0)
+    assert p.dialogo.isVisible()
+    assert p.dialogo.windowTitle() == "Editar corte"
+    assert p.txt_ventas.text() == "8,678.50"
+    QTest.keyClick(p.dialogo, Qt.Key_Escape)
+    assert not p.dialogo.isVisible()
+
+
+def test_la_vista_elegida_se_recuerda(pantalla, con, ventana):
+    pantalla.btn_vista.click()
+    otra = VentanaPrincipal(con)
+    assert otra.pestanas.widget(0).vista_tabla
+    otra.pestanas.widget(0).btn_vista.click()     # regresar a lateral
+    assert otra.pestanas.widget(0).contenido.count() == 2
+    otra.close()

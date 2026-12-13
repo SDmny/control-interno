@@ -12,7 +12,7 @@ Patrón de una pantalla:
 import sqlite3
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QFrame, QLabel, QMessageBox, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QFrame, QLabel, QMessageBox, QPushButton, QVBoxLayout, QWidget
 
 from control_interno import NOMBRE_APP
 
@@ -110,7 +110,8 @@ class Pantalla(QWidget):
     def confirmar(self, pregunta: str, si: str = "&Sí", si_por_defecto: bool = False) -> bool:
         """Pregunta sí/no. Se contesta con clic o con teclado: S o N, Esc = no,
         Enter = el botón por omisión (no, salvo si_por_defecto)."""
-        caja, boton_si = caja_confirmacion(self, pregunta, si, si_por_defecto)
+        padre = QApplication.activeModalWidget() or self  # encima de una ventana emergente abierta
+        caja, boton_si = caja_confirmacion(padre, pregunta, si, si_por_defecto)
         caja.exec()
         return caja.clickedButton() is boton_si
 
