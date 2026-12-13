@@ -71,7 +71,7 @@ def ventas_mes(con: sqlite3.Connection, anio: int, mes: int) -> list[dict]:
     desde, hasta = _rango_mes(anio, mes)
     filas = [dict(f) for f in con.execute(
         """
-        SELECT s.id_sucursal, s.nombre AS sucursal, t.nombre_turno AS turno,
+        SELECT s.id_sucursal, s.nombre AS sucursal, t.id_turno, t.nombre_turno AS turno,
                SUM(r.total_ventas) AS ventas
         FROM registro_diario r JOIN sucursal s USING (id_sucursal) JOIN turno t USING (id_turno)
         WHERE r.fecha BETWEEN ? AND ?
@@ -80,7 +80,8 @@ def ventas_mes(con: sqlite3.Connection, anio: int, mes: int) -> list[dict]:
     con_cortes = {f["id_sucursal"] for f in filas}
     for f in con.execute(
         """
-        SELECT s.id_sucursal, s.nombre AS sucursal, t.nombre_turno AS turno, h.total_ventas AS ventas
+        SELECT s.id_sucursal, s.nombre AS sucursal, t.id_turno, t.nombre_turno AS turno,
+               h.total_ventas AS ventas
         FROM venta_mensual_historica h JOIN sucursal s USING (id_sucursal)
         LEFT JOIN turno t ON t.id_turno = h.id_turno
         WHERE h.anio = ? AND h.mes = ?
@@ -93,23 +94,36 @@ def ventas_mes(con: sqlite3.Connection, anio: int, mes: int) -> list[dict]:
 def resultados_mes(con: sqlite3.Connection, anio: int, mes: int) -> list[dict]:
     """Estado de resultados por sucursal: ventas - costo - gastos = utilidad.
 
+    Las ventas salen de los cortes; si el contador las sobrescribió (RF-29) se usa su cifra.
     Si no se capturaron costo y gastos, usa la utilidad histórica del Excel (si existe).
+    Cada renglón dice si sus ventas o su utilidad son cifras manuales.
     """
     ventas: dict[int, dict] = {}
     for f in ventas_mes(con, anio, mes):
         d = ventas.setdefault(f["id_sucursal"], {"sucursal": f["sucursal"], "ventas": 0})
         d["ventas"] += f["ventas"] or 0
     capturado = {f["id_sucursal"]: f for f in con.execute(
-        "SELECT * FROM resultado_mensual WHERE anio = ? AND mes = ?", (anio, mes))}
+        "SELECT r.*, s.nombre AS sucursal FROM resultado_mensual r JOIN sucursal s USING (id_sucursal) "
+        "WHERE r.anio = ? AND r.mes = ?", (anio, mes))}
+    for id_suc, cap in capturado.items():  # capturó datos aunque no haya ventas
+        ventas.setdefault(id_suc, {"sucursal": cap["sucursal"], "ventas": 0})
     historico = {f["id_sucursal"]: f["utilidad_neta"] for f in con.execute(
         "SELECT id_sucursal, utilidad_neta FROM utilidad_mensual WHERE anio = ? AND mes = ?",
         (anio, mes))}
     salida = []
     for id_suc, d in ventas.items():
+        d["id_sucursal"] = id_suc
+        d["ventas_calculadas"] = d["ventas"]
+        d.update(ventas_manual=False, utilidad_manual=False, confirmado=False)
         cap = capturado.get(id_suc)
         if cap:
+            if cap["ventas_manual"] is not None:
+                d["ventas"], d["ventas_manual"] = cap["ventas_manual"], True
+            d["confirmado"] = bool(cap["confirmado"])
             d.update(costo=cap["costo_mercancia"], gastos=cap["gastos_operacion"],
                      utilidad=d["ventas"] - cap["costo_mercancia"] - cap["gastos_operacion"])
+            if cap["utilidad_manual"] is not None:
+                d["utilidad"], d["utilidad_manual"] = cap["utilidad_manual"], True
         else:
             d.update(costo=None, gastos=None, utilidad=historico.get(id_suc))
         salida.append(d)

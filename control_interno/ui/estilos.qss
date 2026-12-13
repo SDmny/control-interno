@@ -250,6 +250,7 @@ QLabel[estado="sobrante"] { color: @sobrante; }
 
 /* Captura del corte (RF-11 a RF-13) */
 QLineEdit[invalido="true"] { border: 1px solid @faltante; }
+QLineEdit[manual="true"] { background: @turquesa_claro; }
 QFrame[rol="diferencia"] {
     background: @fondo_suave;
     border: 1px solid @borde;
