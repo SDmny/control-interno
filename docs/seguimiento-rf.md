@@ -11,7 +11,7 @@ La ERS no tiene historias de usuario (HU); el seguimiento va por RF.
 - **en curso**: ya hay lógica (repos, servicios, importación o informes) con pruebas, pero falta la pantalla o una parte del RF.
 - **hecho**: el contador lo puede usar desde el programa y tiene pruebas.
 
-Revisado el 13/12/2026 con el bloque C (registro diario), 129 pruebas pasando.
+Revisado el 13/12/2026 con el bloque C (registro diario), 133 pruebas pasando.
 
 ## Lo que ya está (base)
 

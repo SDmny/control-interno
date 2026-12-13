@@ -4,7 +4,7 @@ Sirve para sucursales, turnos y cajeros (y para cualquier lista que se edite igu
 La subclase solo dice qué columnas, qué filas y qué hacer al guardar/eliminar.
 """
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -158,6 +158,14 @@ class PantallaCatalogo(Pantalla):
         self.divisor = fila
 
         self.cuerpo.addWidget(fila, 1)
+        # Teclado (docs/proceso-desarrollo.md): Ctrl+S guarda, Esc cancela, Ctrl+N nuevo.
+        QShortcut(QKeySequence("Ctrl+S"), self, activated=self.guardar)
+        QShortcut(QKeySequence("Ctrl+N"), self, activated=self.nuevo)
+        esc = QShortcut(QKeySequence("Esc"), marco_form, activated=self.nuevo)
+        esc.setContext(Qt.WidgetWithChildrenShortcut)
+        self.btn_guardar.setToolTip("Guardar (Ctrl+S)")
+        self.btn_cancelar.setToolTip("Cancelar (Esc)")
+        self.btn_nuevo.setToolTip(f"{self.nuevo_texto} {self.singular} (Ctrl+N)")
         self.recargar()
         self.nuevo()
 

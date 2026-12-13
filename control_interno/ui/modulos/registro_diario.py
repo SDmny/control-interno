@@ -6,7 +6,7 @@ aquí solo se leen los campos, se muestra la diferencia en vivo y los mensajes.
 """
 from datetime import date
 
-from PySide6.QtCore import QDate, Qt
+from PySide6.QtCore import QDate, QEvent, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -88,11 +88,10 @@ class RegistroDiario(Pantalla):
         self.dialogo.setMinimumWidth(440)
         capa_dialogo = QVBoxLayout(self.dialogo)
         capa_dialogo.setContentsMargins(0, 0, 0, 0)
-        QShortcut(QKeySequence("Ctrl+S"), self.dialogo, activated=self.guardar)
 
-        QShortcut(QKeySequence("Ctrl+S"), self, activated=self.guardar)
-        QShortcut(QKeySequence("Ctrl+N"), self, activated=self._nuevo_desde_boton)
+        self._crear_atajos()
         self.vista_tabla = False
+        self._pintar_boton_vista()
         if self.con is not None and configuracion.leer(self.con, CLAVE_VISTA) == "tabla":
             self.btn_vista.setChecked(True)  # llama a cambiar_vista
         self.al_cambiar_contexto()
@@ -101,6 +100,7 @@ class RegistroDiario(Pantalla):
         marco, capa = seccion()
         barra = QHBoxLayout()
         self.btn_mes_ant = QPushButton("‹ Anterior")
+        self.btn_mes_ant.setToolTip("Mes anterior (Alt+←)")
         self.btn_mes_ant.setProperty("secundario", True)
         self.btn_mes_ant.clicked.connect(lambda: self.mover_mes(-1))
         barra.addWidget(self.btn_mes_ant)
@@ -110,19 +110,21 @@ class RegistroDiario(Pantalla):
         self.lbl_mes.setMinimumWidth(150)
         barra.addWidget(self.lbl_mes)
         self.btn_mes_sig = QPushButton("Siguiente ›")
+        self.btn_mes_sig.setToolTip("Mes siguiente (Alt+→)")
         self.btn_mes_sig.setProperty("secundario", True)
         self.btn_mes_sig.clicked.connect(lambda: self.mover_mes(1))
         barra.addWidget(self.btn_mes_sig)
         barra.addStretch()
-        self.btn_vista = QPushButton("Ver tabla completa")
+        self.btn_vista = QPushButton()
         self.btn_vista.setProperty("secundario", True)
         self.btn_vista.setCheckable(True)
-        self.btn_vista.setToolTip("Alterna entre el formulario al lado y la tabla a todo lo ancho "
-                                  "con el formulario en una ventana emergente.")
+        self.btn_vista.setIconSize(QSize(20, 20))
+        self.btn_vista.setFixedWidth(44)
         self.btn_vista.toggled.connect(self.cambiar_vista)
         barra.addWidget(self.btn_vista)
         self.btn_nuevo = QPushButton("Nuevo corte")
         self.btn_nuevo.clicked.connect(self._nuevo_desde_boton)
+        self.btn_nuevo.setToolTip("Nuevo corte (Ctrl+N)")
         barra.addWidget(self.btn_nuevo)
         capa.addLayout(barra)
 
@@ -137,7 +139,7 @@ class RegistroDiario(Pantalla):
         cabecera.setSectionResizeMode(QHeaderView.ResizeToContents)
         cabecera.setSectionResizeMode(2, QHeaderView.Stretch)
         self.tabla.itemSelectionChanged.connect(self._seleccion_cambiada)
-        self.tabla.cellDoubleClicked.connect(lambda fila, _col: self._doble_clic(fila))
+        self.tabla.cellDoubleClicked.connect(self._doble_clic)
         capa.addWidget(self.tabla, 1)
         self._columnas_visibles()
         self.lbl_conteo = QLabel()
@@ -233,11 +235,12 @@ class RegistroDiario(Pantalla):
 
         botones = QHBoxLayout()
         self.btn_guardar = QPushButton("Guardar")
-        self.btn_guardar.setDefault(True)
+        self.btn_guardar.setToolTip("Guardar (Ctrl+S)")
         self.btn_guardar.clicked.connect(self.guardar)
         botones.addWidget(self.btn_guardar)
         self.btn_cancelar = QPushButton("Cancelar")
         self.btn_cancelar.setProperty("secundario", True)
+        self.btn_cancelar.setToolTip("Cancelar (Esc)")
         self.btn_cancelar.clicked.connect(self._cancelar)
         botones.addWidget(self.btn_cancelar)
         botones.addStretch()
@@ -440,7 +443,7 @@ class RegistroDiario(Pantalla):
     def cambiar_vista(self, tabla: bool) -> None:
         """Lateral (lista + formulario) o tabla completa con el formulario en ventana emergente."""
         self.vista_tabla = tabla
-        self.btn_vista.setText("Ver formulario al lado" if tabla else "Ver tabla completa")
+        self._pintar_boton_vista()
         if tabla:
             self.dialogo.layout().addWidget(self.marco_form)
         else:
@@ -449,8 +452,83 @@ class RegistroDiario(Pantalla):
             self.contenido.recuperar()
         self.marco_form.show()
         self._columnas_visibles()
+        self.tabla.setFocus()  # que los atajos sigan funcionando después de cambiar la vista
         if self.con is not None:
             configuracion.escribir(self.con, CLAVE_VISTA, "tabla" if tabla else "lateral")
+
+    def _pintar_boton_vista(self) -> None:
+        """El ícono muestra la vista a la que se cambia."""
+        self.btn_vista.setIcon(tema.icono_vista(not self.vista_tabla))
+        self.btn_vista.setToolTip(("Ver formulario al lado" if self.vista_tabla
+                                   else "Ver tabla completa") + " (Ctrl+T)")
+
+    def _crear_atajos(self) -> None:
+        """Teclado (ver docs/proceso-desarrollo.md)."""
+        atajos = [("Ctrl+S", self, self.guardar), ("Ctrl+N", self, self._nuevo_desde_boton),
+                  ("Ctrl+T", self, self.btn_vista.toggle),
+                  ("Alt+Left", self, lambda: self.mover_mes(-1)),
+                  ("Alt+Right", self, self._mes_siguiente)]
+        for tecla, dueno, accion in atajos:
+            # Solo con el foco en esta pantalla, para no chocar con los de la ventana emergente.
+            atajo = QShortcut(QKeySequence(tecla), dueno, activated=accion)
+            atajo.setContext(Qt.WidgetWithChildrenShortcut)
+        QShortcut(QKeySequence("Ctrl+S"), self.dialogo, activated=self.guardar)
+        self.dialogo.finished.connect(lambda _: self._regresar_a_tabla())
+        # Esc en el formulario lateral cancela (en la ventana emergente la cierra Qt).
+        esc = QShortcut(QKeySequence("Esc"), self.marco_form, activated=self._cancelar)
+        esc.setContext(Qt.WidgetWithChildrenShortcut)
+        # Enter o F2 sobre la tabla abre la fila seleccionada.
+        for tecla in ("Return", "Enter", "F2"):
+            a = QShortcut(QKeySequence(tecla), self.tabla, activated=self._abrir_seleccionada)
+            a.setContext(Qt.WidgetShortcut)
+        # Botones sin "default": Enter en un campo pasa al siguiente, como en Excel.
+        for boton in (self.btn_guardar, self.btn_cancelar, self.btn_abrir_existente):
+            boton.setAutoDefault(False)
+            boton.setDefault(False)
+        for w in self._orden_campos():
+            (w.lineEdit() if isinstance(w, QComboBox) and w.isEditable() else w).installEventFilter(self)
+
+    def _orden_campos(self) -> list[QWidget]:
+        return [self.fecha, self.cmb_turno, self.cajero, *self._montos(), self.txt_concepto]
+
+    def eventFilter(self, obj, evento) -> bool:
+        if (evento.type() == QEvent.KeyPress and evento.key() in (Qt.Key_Return, Qt.Key_Enter)
+                and not evento.modifiers() & ~Qt.KeypadModifier):
+            campos = self._orden_campos()
+            actual = next((w for w in campos if obj is w or obj is getattr(w, "lineEdit", lambda: None)()),
+                          None)
+            if actual is not None:
+                if actual is self.cajero and self.cajero.completer().popup().isVisible():
+                    return False  # Enter elige la sugerencia del autocompletado
+                if actual is campos[-1]:
+                    self.guardar()  # Enter en el último campo guarda
+                else:
+                    self._enfocar(campos[campos.index(actual) + 1])
+                return True
+        return super().eventFilter(obj, evento)
+
+    def _enfocar(self, w: QWidget) -> None:
+        w.setFocus(Qt.TabFocusReason)
+        if isinstance(w, QLineEdit):
+            w.selectAll()
+        elif isinstance(w, QComboBox) and w.isEditable():
+            w.lineEdit().selectAll()
+        elif isinstance(w, QDateEdit):
+            w.selectAll()
+
+    def _regresar_a_tabla(self) -> None:
+        """Al cerrar la ventana emergente, el foco vuelve a la tabla (y sus atajos)."""
+        self.window().activateWindow()
+        self.tabla.setFocus()
+
+    def _mes_siguiente(self) -> None:
+        if self.btn_mes_sig.isEnabled():
+            self.mover_mes(1)
+
+    def _abrir_seleccionada(self) -> None:
+        filas = self.tabla.selectionModel().selectedRows()
+        if filas:
+            self._doble_clic(filas[0].row(), 3)
 
     def _columnas_visibles(self) -> None:
         for c in range(len(COLUMNAS)):
@@ -466,14 +544,27 @@ class RegistroDiario(Pantalla):
         if self.vista_tabla and self.contexto is not None:
             self._abrir_dialogo()
 
-    def _doble_clic(self, fila: int) -> None:
+    def _doble_clic(self, fila: int, columna: int = 3) -> None:
+        """Abre el corte con el cursor en el dato de la columna donde se hizo doble clic."""
         self.editar(self.tabla.item(fila, 0).data(Qt.UserRole))
         if self.vista_tabla:
             self._abrir_dialogo()
+        campo = self._campo_de_columna(columna)
+        if campo.isEnabled():
+            self._enfocar(campo)
+            QTimer.singleShot(0, lambda: self._enfocar(campo))  # tras mostrarse la ventana
+
+    def _campo_de_columna(self, columna: int) -> QWidget:
+        campos = {0: self.fecha, 1: self.cmb_turno, 2: self.cajero, 3: self.txt_ventas,
+                  4: self.txt_efectivo, 5: self.txt_tarjeta, 6: self.txt_transferencia,
+                  7: self.txt_vale, 8: self.txt_salidas, 9: self.txt_concepto}
+        return campos.get(columna, self.txt_ventas)  # Diferencia y Faltante: la venta
 
     def _abrir_dialogo(self) -> None:
         self.dialogo.setWindowTitle(self.lbl_form.text())
         self.dialogo.open()  # ventana modal encima de la tabla; Esc la cierra sin guardar
+        self.dialogo.raise_()
+        self.dialogo.activateWindow()
 
     def _cancelar(self) -> None:
         """Descarta lo escrito; si se estaba capturando, conserva la fecha."""

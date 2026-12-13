@@ -314,3 +314,85 @@ def test_la_vista_elegida_se_recuerda(pantalla, con, ventana):
     otra.pestanas.widget(0).btn_vista.click()     # regresar a lateral
     assert otra.pestanas.widget(0).contenido.count() == 2
     otra.close()
+
+
+# --- teclado ---------------------------------------------------------------------
+@pytest.fixture
+def visible(qapp, ventana, pantalla):
+    ventana.show()
+    ventana.activateWindow()
+    qapp.processEvents()
+    return pantalla
+
+
+def _tecla(qapp, widget, tecla, mod=None):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    QTest.keyClick(widget, getattr(Qt, tecla), mod or Qt.NoModifier)
+    qapp.processEvents()
+
+
+def test_boton_de_vista_es_icono(pantalla):
+    assert pantalla.btn_vista.text() == ""
+    assert not pantalla.btn_vista.icon().isNull()
+    assert "Ctrl+T" in pantalla.btn_vista.toolTip()
+
+
+def test_doble_clic_en_una_celda_enfoca_ese_dato(qapp, visible, con):
+    p = visible
+    _capturar(p)
+    p.btn_guardar.click()
+    p.btn_vista.click()
+    for columna, campo in [(5, p.txt_tarjeta), (9, p.txt_concepto), (1, p.cmb_turno),
+                           (10, p.txt_ventas)]:
+        p.tabla.cellDoubleClicked.emit(0, columna)
+        qapp.processEvents()
+        assert p.dialogo.isVisible()
+        assert qapp.focusWidget() is campo, columna
+        p.dialogo.reject()
+
+
+def test_enter_pasa_al_siguiente_campo_y_en_concepto_guarda(qapp, visible, con):
+    from PySide6.QtCore import Qt
+    p = visible
+    p.cajero.setEditText("Ana López")
+    p.txt_ventas.setFocus()
+    p.txt_ventas.setText("100")
+    _tecla(qapp, p.txt_ventas, "Key_Return")
+    assert qapp.focusWidget() is p.txt_efectivo
+    p.txt_efectivo.setText("100")
+    p.txt_concepto.setFocus()
+    _tecla(qapp, p.txt_concepto, "Key_Return")
+    assert con.execute("SELECT COUNT(*) FROM registro_diario").fetchone()[0] == 1
+
+
+def test_atajos_de_la_pantalla(qapp, visible, con):
+    from PySide6.QtCore import Qt
+    p = visible
+    _capturar(p)
+    p.txt_ventas.setFocus()
+    _tecla(qapp, p.txt_ventas, "Key_S", Qt.ControlModifier)          # Ctrl+S guarda
+    assert con.execute("SELECT COUNT(*) FROM registro_diario").fetchone()[0] == 1
+    p.txt_ventas.setFocus()
+    p.txt_ventas.setText("5")
+    _tecla(qapp, p.txt_ventas, "Key_Escape")                          # Esc cancela
+    assert p.txt_ventas.text() == ""
+    _tecla(qapp, p.tabla, "Key_T", Qt.ControlModifier)                # Ctrl+T cambia la vista
+    assert p.vista_tabla
+    mes = p.mes
+    _tecla(qapp, p.tabla, "Key_Left", Qt.AltModifier)                 # Alt+← mes anterior
+    assert p.mes != mes
+    _tecla(qapp, p.tabla, "Key_Right", Qt.AltModifier)
+    assert p.mes == mes
+    p.tabla.setFocus()
+    p.tabla.selectRow(0)
+    _tecla(qapp, p.tabla, "Key_Return")                               # Enter abre la fila
+    assert p.dialogo.isVisible() and p.lbl_form.text() == "Editar corte"
+    p.txt_ventas.setText("9000")
+    _tecla(qapp, p.txt_ventas, "Key_S", Qt.ControlModifier)          # Ctrl+S en la ventana
+    assert not p.dialogo.isVisible()
+    assert con.execute("SELECT total_ventas FROM registro_diario").fetchone()[0] == 900000
+    _tecla(qapp, p.tabla, "Key_N", Qt.ControlModifier)                # Ctrl+N abre nuevo
+    assert p.dialogo.isVisible() and p.lbl_form.text() == "Nuevo corte"
+    _tecla(qapp, p.dialogo, "Key_Escape")
+    assert not p.dialogo.isVisible()
