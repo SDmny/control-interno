@@ -21,6 +21,7 @@ MSG_CAJERO = "Debe seleccionar al cajero responsable del turno."
 MSG_CAJERO_INACTIVO = "El cajero seleccionado está inactivo. Elija otro o actívelo en Catálogos › Cajeros."
 MSG_CERRADO = "Este mes pertenece a un ejercicio cerrado y no puede modificarse."
 MSG_FALLO = "No se pudo guardar el corte. Intente nuevamente."
+MSG_FALLO_ELIMINAR = "No se pudo eliminar el corte. Intente nuevamente."
 
 
 class CorteDuplicado(ValueError):
@@ -176,6 +177,30 @@ def guardar(con: sqlite3.Connection, d: DatosCorte, id_registro: int | None = No
     except sqlite3.Error as e:
         raise ValueError(MSG_FALLO) from e
     return Guardado(id_registro, d.diferencia, accion)
+
+
+def eliminar(con: sqlite3.Connection, id_registro: int) -> None:
+    """Borra un corte y su incidencia de faltantes (ON DELETE CASCADE) y lo anota en la bitácora.
+
+    No se pueden borrar cortes de un ejercicio cerrado.
+    """
+    r = obtener(con, id_registro)
+    if r is None:
+        raise ValueError(MSG_FALLO_ELIMINAR)
+    if r["archivado"]:
+        raise ValueError(MSG_CERRADO)
+    sucursal = con.execute("SELECT nombre FROM sucursal WHERE id_sucursal = ?",
+                           (r["id_sucursal"],)).fetchone()[0]
+    try:
+        with con:
+            con.execute("DELETE FROM registro_diario WHERE id_registro = ?", (id_registro,))
+            con.execute(
+                "INSERT INTO bitacora (accion, detalles) VALUES ('ELIMINAR_CORTE', ?)",
+                (f"Corte {id_registro}: {sucursal} {r['fecha']} {r['turno']}, venta "
+                 f"{r['total_ventas']}, diferencia {r['diferencia_corte']}"
+                 + (f", incidencia {r['estado_faltante']}" if r["estado_faltante"] else ""),))
+    except sqlite3.Error as e:
+        raise ValueError(MSG_FALLO_ELIMINAR) from e
 
 
 def cambia_origen(anterior: sqlite3.Row, d: DatosCorte) -> bool:

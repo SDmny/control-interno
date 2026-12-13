@@ -396,3 +396,23 @@ def test_atajos_de_la_pantalla(qapp, visible, con):
     assert p.dialogo.isVisible() and p.lbl_form.text() == "Nuevo corte"
     _tecla(qapp, p.dialogo, "Key_Escape")
     assert not p.dialogo.isVisible()
+
+
+def test_eliminar_corte_desde_el_formulario(pantalla, con):
+    p = pantalla
+    _capturar(p, efectivo="8000")                 # con faltante
+    p.btn_guardar.click()
+    assert not p.btn_eliminar.isVisibleTo(p)      # en un corte nuevo no se ofrece
+    p.tabla.selectRow(0)
+    assert p.btn_eliminar.isVisibleTo(p)
+    preguntas = []
+    p.confirmar = lambda texto, **kw: preguntas.append((texto, kw)) or False
+    p.btn_eliminar.click()                        # contesta que no
+    assert p.tabla.rowCount() == 1
+    assert "también se quitará su incidencia" in preguntas[0][0].lower()
+    assert not preguntas[0][1].get("si_por_defecto")  # Enter = no, para no borrar sin querer
+    p.confirmar = lambda *a, **kw: True
+    p.tabla.selectRow(0)
+    p._eliminar()                                 # Supr
+    assert p.tabla.rowCount() == 0
+    assert con.execute("SELECT COUNT(*) FROM faltantes_caja").fetchone()[0] == 0

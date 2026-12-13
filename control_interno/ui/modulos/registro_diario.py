@@ -244,6 +244,11 @@ class RegistroDiario(Pantalla):
         self.btn_cancelar.clicked.connect(self._cancelar)
         botones.addWidget(self.btn_cancelar)
         botones.addStretch()
+        self.btn_eliminar = QPushButton("Eliminar")
+        self.btn_eliminar.setProperty("peligro", True)
+        self.btn_eliminar.setToolTip("Eliminar este corte (Supr en la lista)")
+        self.btn_eliminar.clicked.connect(self._eliminar)
+        botones.addWidget(self.btn_eliminar)
         capa.addLayout(botones)
         capa.addStretch()
         return marco
@@ -345,6 +350,7 @@ class RegistroDiario(Pantalla):
         self.txt_concepto.clear()
         self._mostrar_error("")
         self._habilitar_edicion(True)
+        self.btn_eliminar.hide()
         self._revisar_duplicado()
         self._recalcular()
         self.fecha.setFocus()
@@ -378,6 +384,7 @@ class RegistroDiario(Pantalla):
         self._revisar_duplicado()
         self._mostrar_error(cortes.MSG_CERRADO if r["archivado"] else "")
         self._habilitar_edicion(not r["archivado"])
+        self.btn_eliminar.setVisible(not r["archivado"])
         self._seleccionar_fila(id_registro)
         self._recalcular()
 
@@ -477,12 +484,14 @@ class RegistroDiario(Pantalla):
         # Esc en el formulario lateral cancela (en la ventana emergente la cierra Qt).
         esc = QShortcut(QKeySequence("Esc"), self.marco_form, activated=self._cancelar)
         esc.setContext(Qt.WidgetWithChildrenShortcut)
-        # Enter o F2 sobre la tabla abre la fila seleccionada.
+        # Enter o F2 sobre la tabla abre la fila seleccionada; Supr la elimina (con confirmación).
         for tecla in ("Return", "Enter", "F2"):
             a = QShortcut(QKeySequence(tecla), self.tabla, activated=self._abrir_seleccionada)
             a.setContext(Qt.WidgetShortcut)
+        a = QShortcut(QKeySequence("Delete"), self.tabla, activated=self._eliminar)
+        a.setContext(Qt.WidgetShortcut)
         # Botones sin "default": Enter en un campo pasa al siguiente, como en Excel.
-        for boton in (self.btn_guardar, self.btn_cancelar, self.btn_abrir_existente):
+        for boton in (self.btn_guardar, self.btn_cancelar, self.btn_abrir_existente, self.btn_eliminar):
             boton.setAutoDefault(False)
             boton.setDefault(False)
         for w in self._orden_campos():
@@ -565,6 +574,31 @@ class RegistroDiario(Pantalla):
         self.dialogo.open()  # ventana modal encima de la tabla; Esc la cierra sin guardar
         self.dialogo.raise_()
         self.dialogo.activateWindow()
+
+    def abrir(self, id_registro: int, columna: int = 3) -> None:
+        """Abre un corte desde otra pantalla (Corte del mes, Faltantes de caja)."""
+        r = cortes.obtener(self.con, id_registro)
+        if r is None or r["id_sucursal"] != self.contexto:
+            return
+        fecha = date.fromisoformat(r["fecha"])
+        self.mes = (fecha.year, fecha.month)
+        self.recargar()
+        for fila in range(self.tabla.rowCount()):
+            if self.tabla.item(fila, 0).data(Qt.UserRole) == id_registro:
+                self._doble_clic(fila, columna)
+                return
+
+    def _eliminar(self) -> None:
+        """Supr en la lista o botón Eliminar: borra el corte seleccionado tras confirmar."""
+        filas = self.tabla.selectionModel().selectedRows()
+        id_registro = self.tabla.item(filas[0].row(), 0).data(Qt.UserRole) if filas else self.id_actual
+        if id_registro is None:
+            return
+        if self.eliminar_corte(id_registro):
+            self.dialogo.reject()
+            self.recargar()
+            self.nuevo()
+            self.tabla.setFocus()
 
     def _cancelar(self) -> None:
         """Descarta lo escrito; si se estaba capturando, conserva la fecha."""
