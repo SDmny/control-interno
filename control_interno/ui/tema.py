@@ -3,7 +3,8 @@ import tempfile
 from importlib import resources
 from pathlib import Path
 
-from PySide6.QtGui import QColor, QFont, QPalette
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPalette, QPen, QPixmap
 from PySide6.QtWidgets import QApplication
 
 COLORES = {
@@ -68,3 +69,33 @@ def aplicar(app: QApplication) -> None:
     app.setPalette(paleta)
 
     app.setStyleSheet(hoja_estilos())
+
+
+def icono_vista(tabla: bool) -> QIcon:
+    """Ícono del botón de vista. tabla=True: cuadrícula (tabla completa);
+    False: lista con panel a la derecha (formulario al lado)."""
+    escala = 2
+    lado = 20
+    pix = QPixmap(lado * escala, lado * escala)
+    pix.setDevicePixelRatio(escala)
+    pix.fill(Qt.transparent)
+    p = QPainter(pix)
+    p.setRenderHint(QPainter.Antialiasing)
+    pluma = QPen(QColor(COLORES["turquesa_oscuro"]), 1.6)
+    p.setPen(pluma)
+    marco = QRectF(2.5, 3.5, 15, 13)
+    p.drawRoundedRect(marco, 2, 2)
+    if tabla:
+        for y in (7.8, 12.1):
+            p.drawLine(2.5, y, 17.5, y)
+        for x in (7.5, 12.5):
+            p.drawLine(x, 3.5, x, 16.5)
+    else:
+        p.drawLine(11.5, 3.5, 11.5, 16.5)
+        p.fillRect(QRectF(11.5, 3.5, 6, 13), QColor(COLORES["turquesa_claro"]))
+        p.drawRoundedRect(marco, 2, 2)
+        p.drawLine(11.5, 3.5, 11.5, 16.5)
+        for y in (7, 10, 13):
+            p.drawLine(4.5, y, 9.5, y)
+    p.end()
+    return QIcon(pix)

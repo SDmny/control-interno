@@ -39,12 +39,17 @@ def actualizar(con: sqlite3.Connection, id_cajero: int, nombre: str,
                     (nombre, id_sucursal_preferida, id_cajero))
 
 
+def id_por_nombre(con: sqlite3.Connection, nombre: str) -> int | None:
+    fila = con.execute("SELECT id_cajero FROM cajero WHERE nombre = ?",
+                       (limpiar_nombre(nombre),)).fetchone()
+    return fila[0] if fila else None
+
+
 def obtener_o_crear(con: sqlite3.Connection, nombre: str,
                     id_sucursal_preferida: int | None = None) -> int:
     """Para la captura: si escriben un nombre nuevo, se registra en ese momento."""
-    fila = con.execute("SELECT id_cajero FROM cajero WHERE nombre = ?",
-                       (limpiar_nombre(nombre),)).fetchone()
-    return fila[0] if fila else crear(con, nombre, id_sucursal_preferida)
+    id_cajero = id_por_nombre(con, nombre)
+    return id_cajero if id_cajero is not None else crear(con, nombre, id_sucursal_preferida)
 
 
 def buscar(con: sqlite3.Connection, texto: str = "", id_sucursal: int | None = None,

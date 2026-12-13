@@ -4,7 +4,7 @@ Sirve para sucursales, turnos y cajeros (y para cualquier lista que se edite igu
 La subclase solo dice qué columnas, qué filas y qué hacer al guardar/eliminar.
 """
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from control_interno.ui import tema
+from control_interno.ui.widgets.divisor import Divisor
 
 from .base import Pantalla, etiqueta_error, seccion
 
@@ -76,8 +77,7 @@ class PantallaCatalogo(Pantalla):
     # --- construcción ---------------------------------------------------------
     def construir(self) -> None:
         self.id_actual: int | None = None
-        fila = QHBoxLayout()
-        fila.setSpacing(14)
+        fila = Divisor(self.con, f"catalogo_{self.singular}")  # lista | formulario, ajustable
 
         marco_lista, capa_lista = seccion()
         barra = QHBoxLayout()
@@ -111,7 +111,7 @@ class PantallaCatalogo(Pantalla):
         self.lbl_conteo = QLabel()
         self.lbl_conteo.setProperty("rol", "subtitulo")
         capa_lista.addWidget(self.lbl_conteo)
-        fila.addWidget(marco_lista, 3)
+        fila.addWidget(marco_lista)
 
         marco_form, capa_form = seccion()
         marco_form.setMinimumWidth(320)
@@ -151,9 +151,21 @@ class PantallaCatalogo(Pantalla):
         acciones.addStretch()
         capa_form.addLayout(acciones)
         capa_form.addStretch()
-        fila.addWidget(marco_form, 2)
+        fila.addWidget(marco_form)
+        fila.setStretchFactor(0, 3)
+        fila.setStretchFactor(1, 2)
+        fila.recuperar()
+        self.divisor = fila
 
-        self.cuerpo.addLayout(fila, 1)
+        self.cuerpo.addWidget(fila, 1)
+        # Teclado (docs/proceso-desarrollo.md): Ctrl+S guarda, Esc cancela, Ctrl+N nuevo.
+        QShortcut(QKeySequence("Ctrl+S"), self, activated=self.guardar)
+        QShortcut(QKeySequence("Ctrl+N"), self, activated=self.nuevo)
+        esc = QShortcut(QKeySequence("Esc"), marco_form, activated=self.nuevo)
+        esc.setContext(Qt.WidgetWithChildrenShortcut)
+        self.btn_guardar.setToolTip("Guardar (Ctrl+S)")
+        self.btn_cancelar.setToolTip("Cancelar (Esc)")
+        self.btn_nuevo.setToolTip(f"{self.nuevo_texto} {self.singular} (Ctrl+N)")
         self.recargar()
         self.nuevo()
 

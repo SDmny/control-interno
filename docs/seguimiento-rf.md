@@ -11,7 +11,7 @@ La ERS no tiene historias de usuario (HU); el seguimiento va por RF.
 - **en curso**: ya hay lógica (repos, servicios, importación o informes) con pruebas, pero falta la pantalla o una parte del RF.
 - **hecho**: el contador lo puede usar desde el programa y tiene pruebas.
 
-Revisado el 13/12/2026 con el bloque B (importar y exportar), 77 pruebas pasando.
+Revisado el 13/12/2026 con el bloque C (registro diario), 133 pruebas pasando.
 
 ## Lo que ya está (base)
 
@@ -26,6 +26,8 @@ Revisado el 13/12/2026 con el bloque B (importar y exportar), 77 pruebas pasando
 | Informe financiero en Word con la portada del cliente | `informes/informe_financiero.py` | 3 |
 | Exportación de cortes a Excel con el formato del libro actual | `informes/exportar_excel.py` | 3 |
 | Flujo de importación sin Qt: analizar, importar en una transacción, exportar errores | `importacion/proceso.py` | 6 |
+| Captura del corte con su faltante en una transacción; campo de importe reutilizable | `repos/cortes.py`, `ui/widgets/campo_importe.py` | 7 |
+| Paneles ajustables en ancho (barra lateral, lista y formulario) que recuerdan su tamaño | `ui/widgets/divisor.py` | 7 |
 
 ## Tabla de RF
 
@@ -42,16 +44,16 @@ Prioridad según la ERS (Alta / Media).
 | RF-07 | Gestión de cajeros / responsables | Alta | A | hecho | Catálogos › Cajeros: nombre y sucursal preferida (sin turno), búsqueda con autocompletado, editar, activar/desactivar, eliminar solo sin cortes. |
 | RF-08 | Menú principal y barra lateral de contexto | Alta | A | hecho | El menú abre Empresa y Catálogos (Ctrl+E, Ctrl+1..3) con "Volver a los módulos"; la barra lateral se actualiza al cambiar sucursales. Perfil, Cierre, Respaldos y Configuración se conectan con sus bloques (G, H). |
 | RF-09 | Cierre de ejercicio contable | Alta | H | pendiente | Existe la columna `archivado`. Falta tabla de ejercicios, respaldo previo y bloqueo de meses cerrados. |
-| RF-10 | Origen de operación | Alta | C | en curso | Un corte por sucursal, turno y fecha (`UNIQUE` en `registro_diario`). Falta pantalla de captura. |
-| RF-11 | Desglose por método de pago | Alta | C | en curso | Efectivo, tarjeta, transferencia y vale en centavos (`servicios/dinero.py`). Falta captura. |
-| RF-12 | Ventas totales y salidas adicionales | Alta | C | en curso | Campos listos (salidas pueden ser negativas). Falta captura con concepto. |
-| RF-13 | Diferencia en corte | Alta | C | en curso | Columna calculada en la base y `servicios/corte.py` con pruebas. Falta mostrarla en vivo con color. |
-| RF-14 | Responsable del registro | Media | C | en curso | Selector de cajero con búsqueda y alta al guardar. Falta usarlo en la captura. |
+| RF-10 | Origen de operación | Alta | C | hecho | Pestaña Registro diario: sucursal de la barra lateral, turno activo y fecha (hoy por omisión, sin fechas futuras). Avisa al elegir un turno y fecha ya capturados y ofrece abrirlo. Un corte guardado se puede mover a otra fecha o turno con confirmación (Enter/S o Esc/N) y queda en la bitácora. Falta impedir fechas anteriores al último cierre (llega con RF-09). |
+| RF-11 | Desglose por método de pago | Alta | C | hecho | Efectivo, tarjeta, transferencia y Vale Dif con `CampoImporte`: se marca en rojo al escribir un importe inválido o negativo (el vale sí acepta negativos). |
+| RF-12 | Ventas totales y salidas adicionales | Alta | C | hecho | Venta total, salida adicional y concepto (obligatorio si la salida es mayor a $0; las salidas negativas del Excel se aceptan). |
+| RF-13 | Diferencia en corte | Alta | C | hecho | Se recalcula al escribir y se pinta verde (cuadra), rojo (faltante) o azul (sobrante), en el formulario y en la lista del mes. |
+| RF-14 | Responsable del registro | Media | C | hecho | Selector con autocompletado (los de la sucursal primero). Un nombre nuevo se registra solo si el corte se guarda; no acepta cajeros inactivos. |
 | RF-15 | Tabla de registros diarios mensuales | Alta | D | pendiente | Falta pantalla Corte del mes. |
 | RF-16 | Vista y filtros del corte mensual | Alta | D | pendiente | |
 | RF-17 | Vista de contexto empresa / sucursal | Alta | D | en curso | La barra lateral ya avisa el cambio a cada módulo (`cambiar_contexto`). Falta que los módulos filtren. |
 | RF-18 | Columnas del corte del mes | Alta | D | en curso | El formato de columnas ya existe en la exportación a Excel. Falta en pantalla. |
-| RF-19 | Tickets de faltantes automáticos | Media | C | en curso | `genera_faltante()` y umbral en configuración. Falta crear el ticket al guardar un corte. |
+| RF-19 | Tickets de faltantes automáticos | Media | C | hecho | Al guardar, si |diferencia| ≥ umbral se crea la incidencia Por atender en la misma transacción (`repos/cortes.py`). Al editar se ajusta el importe o se quita si ya cuadra y no se había atendido. |
 | RF-20 | Concentrado de ventas totales por mes | Alta | E | en curso | `repos/reportes.ventas_mes()` (cortes + histórico). Falta pantalla Concentrado anual. |
 | RF-21 | Concentrado de ventas netas por mes | Alta | E | pendiente | |
 | RF-22 | Captura y confirmación de gastos mensuales | Alta | E | pendiente | Tabla `resultado_mensual` lista. Falta captura y confirmación. |

@@ -20,6 +20,20 @@ Cómo se trabaja en este repo. Es un proceso ligero, pero sigue los mismos pasos
 - Cambios a la base solo con una migración nueva numerada en `db/migraciones`.
 - Mensajes al usuario tomados de la ERS cuando la ERS los da.
 - Los archivos reales del cliente no se suben al repo; las pruebas usan libros pequeños con el mismo formato.
+- **Todo lo importante se hace con teclado.** Cada pantalla nueva debe tener atajos y un orden de Tab lógico, y sus pruebas los cubren. Atajos comunes:
+
+  | Tecla | Acción |
+  |---|---|
+  | Ctrl+S | Guardar (en el formulario o en la ventana emergente) |
+  | Esc | Cancelar o cerrar la ventana emergente sin guardar |
+  | Ctrl+N | Nuevo registro |
+  | Ctrl+T | Cambiar entre vista lateral y tabla completa |
+  | Enter / F2 en la tabla | Abrir la fila seleccionada para editar |
+  | Enter en un campo | Pasar al siguiente campo, como en Excel |
+  | Alt+← / Alt+→ | Mes anterior o siguiente |
+  | Ventanas de sí/no | Enter = botón marcado, S = sí, N = no, Esc = no |
+
+  Los botones dicen su atajo en el texto de ayuda (tooltip).
 
 ## Cómo correr las pruebas
 
