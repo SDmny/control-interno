@@ -11,7 +11,7 @@ La ERS no tiene historias de usuario (HU); el seguimiento va por RF.
 - **en curso**: ya hay lógica (repos, servicios, importación o informes) con pruebas, pero falta la pantalla o una parte del RF.
 - **hecho**: el contador lo puede usar desde el programa y tiene pruebas.
 
-Revisado el 12/12/2026 con el bloque A (catálogos y menú), 59 pruebas pasando.
+Revisado el 13/12/2026 con el bloque B (importar y exportar), 77 pruebas pasando.
 
 ## Lo que ya está (base)
 
@@ -25,6 +25,7 @@ Revisado el 12/12/2026 con el bloque A (catálogos y menú), 59 pruebas pasando.
 | Patrón de pantallas: `Pantalla` base, catálogo lista + formulario, combo de sucursales | `ui/modulos/base.py`, `ui/modulos/catalogo.py`, `ui/widgets/combo_sucursal.py` | 5 |
 | Informe financiero en Word con la portada del cliente | `informes/informe_financiero.py` | 3 |
 | Exportación de cortes a Excel con el formato del libro actual | `informes/exportar_excel.py` | 3 |
+| Flujo de importación sin Qt: analizar, importar en una transacción, exportar errores | `importacion/proceso.py` | 6 |
 
 ## Tabla de RF
 
@@ -63,8 +64,8 @@ Prioridad según la ERS (Alta / Media).
 | RF-29 | Pre-llenado y confirmación de modificaciones | Alta | E | pendiente | |
 | RF-30 | Generador de reportes ejecutivos | Alta | F | en curso | El informe Word se genera y tiene pruebas. Falta pantalla Reportes e historial en `reportes_generados`. |
 | RF-31 | Formularios de datos para reportes | Alta | F | en curso | `repos/datos_reporte.py` guarda los renglones de llenado. Falta formulario. |
-| RF-32 | Importación y exportación con plantillas Excel | Alta | B | en curso | Exporta cortes a Excel y el archivo se vuelve a importar. Falta pantalla. |
-| RF-33 | Migración desde los Excel actuales | Alta | B | en curso | Lectores probados con el archivo real (915 cortes cuadran). Falta asistente y guardar el mapeo. |
+| RF-32 | Importación y exportación con plantillas Excel | Alta | B | en curso | Pestaña Importar y exportar: exporta cortes por periodo, descarga plantilla vacía con instrucciones y versión, y al importar una plantilla con errores o de otra versión la rechaza completa. Falta la plantilla de catálogos (sucursales, turnos y cajeros). |
+| RF-33 | Migración desde los Excel actuales | Alta | B | hecho | Varios archivos a la vez, vista previa con filas válidas y con error, columnas no reconocidas con mapeo guardado (`mapeo_importacion`), omitir o reemplazar cortes existentes, todo en una transacción, resumen y filas con error a Excel. |
 | RF-34 | Respaldo y restauración local | Alta | H | pendiente | Tabla `historial_respaldos`; `TODO` al cerrar en `app.py`. |
 | RF-35 | Configuración y variables del sistema | Media | H | pendiente | Valores por omisión ya en `configuracion_sistema`. Falta pantalla. |
 

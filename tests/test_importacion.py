@@ -73,8 +73,11 @@ def test_lee_cortes_y_cuadra_con_excel(libro_cortes):
 def test_guardar_cortes(con, libro_cortes):
     empresa.guardar(con, "Prueba")
     res = excel_cortes.leer(libro_cortes)
-    assert guardar.guardar_cortes(con, res) == 3
-    assert guardar.guardar_cortes(con, res) == 3  # reimportar no duplica
+    assert guardar.guardar_cortes(con, res).nuevos == 3
+    conteo = guardar.guardar_cortes(con, res)  # reimportar no duplica: reemplaza
+    assert (conteo.nuevos, conteo.reemplazados) == (0, 3)
+    conteo = guardar.guardar_cortes(con, res, reemplazar=False)
+    assert (conteo.guardados, conteo.omitidos) == (0, 3)
     assert con.execute("SELECT COUNT(*) FROM registro_diario").fetchone()[0] == 3
     cd = con.execute("SELECT clave FROM sucursal WHERE nombre='CD'").fetchone()
     assert cd[0] == "100"

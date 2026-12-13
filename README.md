@@ -4,6 +4,7 @@ Programa de escritorio para llevar la contabilidad interna de una empresa y sus 
 Un solo usuario (el contador), sin internet, todo guardado en un archivo SQLite local.
 
 Requisitos completos: [ERS Control Interno](https://claude.ai/artifact/JFRyeJipw7DcfcY1fGeQMD).
+Avance por requisito: [docs/seguimiento-rf.md](docs/seguimiento-rf.md). Forma de trabajo: [docs/proceso-desarrollo.md](docs/proceso-desarrollo.md).
 
 ## Stack
 

@@ -4,6 +4,9 @@ Una hoja por mes, un bloque de columnas por sucursal y turno, con las
 fórmulas de diferencia, totales y total a depositar, para que el contador
 pueda seguir trabajando en Excel si lo necesita. El archivo se puede volver
 a importar con importacion.excel_cortes.
+
+Cada libro lleva la hoja "Instrucciones" con la versión de la plantilla; al importar,
+un archivo de otra versión se rechaza (RF-32).
 """
 import calendar
 from datetime import date
@@ -13,6 +16,7 @@ import openpyxl
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from control_interno.importacion.comun import HOJA_INSTRUCCIONES, VERSION_PLANTILLA
 from control_interno.repos import empresa
 
 MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto",
@@ -37,7 +41,7 @@ def _turnos(con) -> list[tuple[int, str, int, str, str | None]]:
         """).fetchall()
 
 
-def _hoja_mes(libro, con, anio: int, mes: int, titulo_empresa: str) -> None:
+def _hoja_mes(libro, con, anio: int, mes: int, titulo_empresa: str, con_datos: bool = True) -> None:
     hoja = libro.create_sheet(f"{mes:02d}")
     dias = calendar.monthrange(anio, mes)[1]
     fila_total = 4 + dias
@@ -54,7 +58,8 @@ def _hoja_mes(libro, con, anio: int, mes: int, titulo_empresa: str) -> None:
     for r in con.execute(
             "SELECT * FROM registro_diario WHERE fecha BETWEEN ? AND ?",
             (f"{anio:04d}-{mes:02d}-01", f"{anio:04d}-{mes:02d}-31")):
-        datos[(r["id_turno"], int(r["fecha"][8:10]))] = r
+        if con_datos:
+            datos[(r["id_turno"], int(r["fecha"][8:10]))] = r
 
     col = 2
     ventas_cols, tarjeta_cols, efectivo_cols, resta_cols = [], [], [], []
@@ -109,13 +114,52 @@ def _hoja_mes(libro, con, anio: int, mes: int, titulo_empresa: str) -> None:
     hoja.row_dimensions[3].height = 45
 
 
-def exportar_cortes(con, anio: int, meses: list[int], salida: Path | str) -> Path:
+INSTRUCCIONES = [
+    "Plantilla de cortes de caja de Control Interno.",
+    "Hay una hoja por mes. Cada sucursal y turno ocupa un bloque de columnas que empieza con "
+    "\"<Sucursal> Matutino\" o \"<Sucursal> Vespertino\"; el número de esa columna es la venta del turno.",
+    "Escriba los importes en pesos (ej. 1234.50). Las salidas y el vale pueden ser negativos; "
+    "la venta, el efectivo y la tarjeta no.",
+    "No cambie los encabezados de la fila 3 ni las fechas de la columna A.",
+    "Las columnas \"Diferencia en corte\", \"Total a depositar\" y la fila \"Total\" son fórmulas: "
+    "el programa las vuelve a calcular.",
+    "Al importar, si alguna fila tiene error se rechaza todo el archivo y no se modifica ningún registro.",
+    "No cambie el nombre de esta hoja ni la versión.",
+]
+
+
+def _hoja_instrucciones(libro) -> None:
+    hoja = libro.create_sheet(HOJA_INSTRUCCIONES)
+    hoja["A1"] = "Control Interno"
+    hoja["A1"].font = Font(bold=True, size=13)
+    hoja["A2"] = "Versión de plantilla"
+    hoja["B2"] = VERSION_PLANTILLA
+    hoja["A2"].font = Font(bold=True)
+    for i, texto in enumerate(INSTRUCCIONES, start=4):
+        hoja.cell(i, 1, f"{i - 3}. {texto}")
+    hoja.column_dimensions["A"].width = 110
+
+
+def _libro(con, anio: int, meses: list[int], con_datos: bool) -> openpyxl.Workbook:
     datos_empresa = empresa.obtener(con)
     titulo = f"{datos_empresa['nombre'] if datos_empresa else 'Empresa'} {anio}"
     libro = openpyxl.Workbook()
     libro.remove(libro.active)
     for mes in meses:
-        _hoja_mes(libro, con, anio, mes, titulo)
+        _hoja_mes(libro, con, anio, mes, titulo, con_datos)
+    _hoja_instrucciones(libro)
+    return libro
+
+
+def exportar_cortes(con, anio: int, meses: list[int], salida: Path | str) -> Path:
+    """Cortes de los meses pedidos, con el formato del libro actual (RF-32, exportar)."""
     salida = Path(salida)
-    libro.save(salida)
+    _libro(con, anio, meses, con_datos=True).save(salida)
+    return salida
+
+
+def plantilla_cortes(con, anio: int, mes: int, salida: Path | str) -> Path:
+    """Plantilla vacía de un mes con las sucursales y turnos activos (RF-32, descargar plantilla)."""
+    salida = Path(salida)
+    _libro(con, anio, [mes], con_datos=False).save(salida)
     return salida

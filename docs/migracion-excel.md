@@ -55,6 +55,15 @@ Cuentas por cobrar, cuentas por pagar, gastos detallados y sueldos **no están e
 - **Informe financiero**: `informes/informe_financiero.py` genera el Word usando como portada el .docx del cliente (configurable en `plantilla_informe`), cambiando mes, año y empresa, y agrega las secciones en el orden del índice.
 - **Exportar**: `informes/exportar_excel.py` saca los cortes con el mismo formato del libro de cortes, con fórmulas, y se puede volver a importar.
 
+## Pantalla Importar y exportar (bloque B)
+
+- Se agregan uno o varios `.xlsx`; el programa reconoce si es libro de cortes, concentrado anual o plantilla de Control Interno (hoja `Instrucciones` con la versión).
+- **Libro actual:** se importan las filas válidas y las que tienen error (fecha no válida, monto que no es número, venta, efectivo o tarjeta negativos) se listan y se pueden exportar a Excel.
+- **Plantilla:** si tiene una sola fila con error o es de otra versión, se rechaza completa.
+- **Columnas no reconocidas:** se muestran y se les asigna un campo (o "No importar"). El mapeo se guarda en `mapeo_importacion` y se usa con los demás archivos.
+- **Cortes que ya existen** (misma sucursal, turno y fecha): se elige omitirlos o reemplazarlos; reemplazar pide confirmación.
+- Todo se guarda en una sola transacción: si algo falla, no se modifica ningún registro.
+
 ## Pendiente
 
 - Gráficas por sucursal y turno y de ganancia neta (por ahora el informe trae la de ventas totales por sucursal).
