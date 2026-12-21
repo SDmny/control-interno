@@ -1,5 +1,6 @@
 """Ventana principal: menú superior, barra lateral de contexto, módulos y barra de estado."""
 import sqlite3
+from datetime import datetime
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont, QKeySequence
@@ -19,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from control_interno import NOMBRE_APP
 from control_interno.repos import configuracion, cortes, empresa, sucursales
+from control_interno.servicios import respaldos
 
 from .modulos import CATALOGOS, MODULOS
 from .widgets.divisor import Divisor
@@ -27,7 +29,7 @@ from .modulos.corte_mes import CorteMes
 from .modulos.registro_diario import RegistroDiario
 
 # Menú superior (RF-08). Las opciones que están en CATALOGOS abren su pantalla;
-# las demás todavía avisan que están pendientes.
+# las demás (Perfil del contador, bloque G) todavía avisan que están pendientes.
 MENUS = {
     "Empresa": ["Datos de la empresa", "Perfil del contador"],
     "Catálogos": ["Sucursales", "Turnos", "Cajeros"],
@@ -62,7 +64,7 @@ class VentanaPrincipal(QMainWindow):
             for opcion in opciones:
                 accion = menu.addAction(opcion)
                 if opcion in CATALOGOS:
-                    accion.triggered.connect(lambda _=False, o=opcion: self.abrir(o))
+                    accion.triggered.connect(lambda _=False, o=opcion: self.abrir_desde_menu(o))
                 else:
                     accion.triggered.connect(lambda _=False, o=opcion: self._pendiente(o))
                 self.acciones[opcion] = accion
@@ -70,6 +72,8 @@ class VentanaPrincipal(QMainWindow):
         self.acciones["Sucursales"].setShortcut(QKeySequence("Ctrl+1"))
         self.acciones["Turnos"].setShortcut(QKeySequence("Ctrl+2"))
         self.acciones["Cajeros"].setShortcut(QKeySequence("Ctrl+3"))
+        self.acciones["Respaldar ahora"].setShortcut(QKeySequence("Ctrl+B"))
+        self.acciones["Parámetros del sistema"].setShortcut(QKeySequence("Ctrl+,"))
 
     def _crear_cuerpo(self) -> None:
         # Barra lateral y contenido separados por un divisor que se puede arrastrar.
@@ -124,9 +128,12 @@ class VentanaPrincipal(QMainWindow):
         self.lbl_empresa = QLabel()
         self.lbl_sucursal = QLabel()
         self.lbl_respaldo = QLabel()
+        self.lbl_aviso_respaldo = QLabel()
+        self.lbl_aviso_respaldo.setObjectName("avisoRespaldo")
         barra = self.statusBar()
         barra.addWidget(self.lbl_empresa)
         barra.addWidget(self.lbl_sucursal)
+        barra.addPermanentWidget(self.lbl_aviso_respaldo)
         barra.addPermanentWidget(self.lbl_respaldo)
 
     # --- datos --------------------------------------------------------
@@ -158,7 +165,13 @@ class VentanaPrincipal(QMainWindow):
         self.lbl_nombre_empresa.setText(nombre_empresa)
         self.lbl_empresa.setText(nombre_empresa)
         ultimo = self.con.execute("SELECT MAX(fecha) AS f FROM historial_respaldos").fetchone()["f"]
+        if ultimo:
+            ultimo = datetime.fromisoformat(ultimo).strftime("%d/%m/%Y %H:%M")
         self.lbl_respaldo.setText(f"Último respaldo: {ultimo or 'nunca'}")
+        # RF-34: más de 7 días (configurable) sin respaldo fuera del equipo.
+        aviso = respaldos.aviso_externo(self.con)
+        self.lbl_aviso_respaldo.setText(aviso)
+        self.lbl_aviso_respaldo.setVisible(bool(aviso))
 
     # --- pantallas ------------------------------------------------------
     def _conectar(self, pantalla: Pantalla) -> None:
@@ -167,6 +180,7 @@ class VentanaPrincipal(QMainWindow):
         pantalla.aviso.connect(lambda texto: self.statusBar().showMessage(texto, 5000))
         pantalla.abrir_corte.connect(self.ir_a_corte)
         pantalla.abrir_periodo.connect(self.ir_a_periodo)
+        pantalla.abrir_opcion.connect(self.abrir_desde_menu)
         self.pantallas.append(pantalla)
 
     def abrir(self, opcion: str) -> Pantalla:
@@ -198,6 +212,16 @@ class VentanaPrincipal(QMainWindow):
             self.paginas.addWidget(pagina)
         self.paginas.setCurrentWidget(pagina)
         return pagina.pantalla
+
+    def abrir_desde_menu(self, opcion: str) -> Pantalla:
+        """Abre la pantalla de la opción. Ctrl+B estando ya en Respaldos respalda de una vez."""
+        visible = self.pantalla_visible()
+        pantalla = self.abrir(opcion)
+        if opcion == "Respaldar ahora" and visible is pantalla:
+            pantalla.respaldar_ahora()
+        elif hasattr(pantalla, "al_abrir_desde_menu"):
+            pantalla.al_abrir_desde_menu(opcion)
+        return pantalla
 
     def ir_a_corte(self, id_registro: int) -> None:
         """Abre un corte en Registro diario: elige su sucursal en la barra lateral y la pestaña."""
@@ -275,6 +299,16 @@ class VentanaPrincipal(QMainWindow):
         configuracion.escribir(
             self.con, "contexto_activo", "EMPRESA" if id_sucursal is None else str(id_sucursal)
         )
+
+    def closeEvent(self, evento) -> None:
+        """Respaldo automático al cerrar, como máximo según la frecuencia configurada (RF-34)."""
+        if self.con.in_transaction:  # nada debería quedar a medias; al cerrar se descartaría igual
+            self.con.rollback()
+        try:
+            respaldos.automatico(self.con)
+        except (respaldos.ErrorRespaldo, OSError, sqlite3.Error) as e:
+            QMessageBox.warning(self, NOMBRE_APP, f"No se pudo crear el respaldo automático.\n\n{e}")
+        super().closeEvent(evento)
 
     def _pendiente(self, opcion: str) -> None:
         QMessageBox.information(self, NOMBRE_APP, f"«{opcion}» todavía no está hecho.")

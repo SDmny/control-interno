@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from control_interno import NOMBRE_APP
-from control_interno.repos import cortes
+from control_interno.repos import cierres, cortes
 
 FILTRO_EXCEL = "Libros de Excel (*.xlsx)"
 
@@ -76,6 +76,7 @@ class Pantalla(QWidget):
     aviso = Signal(str)         # mensaje corto para la barra de estado
     abrir_corte = Signal(int)   # pide a la ventana abrir ese corte en Registro diario
     abrir_periodo = Signal(int, int, int)  # año, mes, id_sucursal (0 = vista general): abre Corte del mes
+    abrir_opcion = Signal(str)  # pide a la ventana abrir una opción del menú ("Parámetros del sistema")
 
     def __init__(self, con: sqlite3.Connection | None = None, parent=None):
         super().__init__(parent)
@@ -135,7 +136,7 @@ class Pantalla(QWidget):
         r = cortes.obtener(self.con, id_registro)
         if r is None:
             return False
-        if r["archivado"]:
+        if cierres.corte_cerrado(self.con, r):
             self.mostrar_aviso(cortes.MSG_CERRADO)
             return False
         sucursal = self.con.execute("SELECT nombre FROM sucursal WHERE id_sucursal = ?",
