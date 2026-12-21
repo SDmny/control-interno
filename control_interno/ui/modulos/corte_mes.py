@@ -30,6 +30,7 @@ from control_interno.repos.corte_mes import (
 )
 from control_interno.servicios.corte import estado
 from control_interno.servicios.dinero import formato_mxn
+from control_interno.servicios.periodos import rango_mes
 from control_interno.ui import tema
 from control_interno.ui.widgets.combo_sucursal import ComboSucursal
 from control_interno.ui.widgets.rango_fechas import RangoFechas
@@ -383,6 +384,15 @@ class CorteMes(Pantalla):
         primera = next(c for c in range(len(COLUMNAS)) if not self.tabla.isColumnHidden(c))
         valores[primera] = "Total"
         return valores
+
+    def mostrar_mes(self, anio: int, mes: int) -> None:
+        """Muestra el mes completo (lo usa el Concentrado anual al abrir una celda)."""
+        self.rango.poner(*rango_mes(date(anio, mes, 1)))
+        self.cmb_desglose.blockSignals(True)
+        self.cmb_desglose.setCurrentIndex(0)
+        self.cmb_desglose.blockSignals(False)
+        self.consultar()
+        self.tabla.setFocus()
 
     def ultimo_dia(self) -> None:
         dia = corte_mes.ultimo_dia(self.con, self.filtro_actual().id_sucursal) or date.today()

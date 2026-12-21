@@ -75,6 +75,7 @@ class Pantalla(QWidget):
     datos_cambiados = Signal()  # cambió algo que otras pantallas muestran (sucursales, turnos…)
     aviso = Signal(str)         # mensaje corto para la barra de estado
     abrir_corte = Signal(int)   # pide a la ventana abrir ese corte en Registro diario
+    abrir_periodo = Signal(int, int, int)  # año, mes, id_sucursal (0 = vista general): abre Corte del mes
 
     def __init__(self, con: sqlite3.Connection | None = None, parent=None):
         super().__init__(parent)

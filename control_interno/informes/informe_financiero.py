@@ -15,7 +15,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor
 
-from control_interno.repos import configuracion, datos_reporte, empresa, reportes
+from control_interno.repos import configuracion, datos_reporte, empresa, reportes, resultados
 from control_interno.servicios.dinero import formato_mxn
 from control_interno.servicios.resultados import porcentaje
 
@@ -276,4 +276,27 @@ def generar(con, anio: int, mes: int, salida: Path | str, plantilla: Path | str 
     with con:
         con.execute("INSERT INTO reportes_generados (tipo, periodo, ruta_archivo) VALUES (?, ?, ?)",
                     ("INFORME_FINANCIERO", periodo, str(salida)))
+    return salida
+
+
+def generar_estado_resultados(con, anio: int, mes: int, salida: Path | str) -> Path:
+    """RF-28: solo el Estado de Resultados del mes, con el mismo formato del Informe Financiero."""
+    datos_empresa = empresa.obtener(con)
+    nombre = datos_empresa["nombre"] if datos_empresa else "Empresa"
+    doc = Document()
+    titulo = doc.add_paragraph()
+    titulo.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    run = titulo.add_run(f"{nombre} {anio}\nEstado de Resultados\n{MESES[mes - 1]} {anio}")
+    run.bold = True
+    run.font.size = Pt(18)
+    _titulo(doc, "Estado de Resultados", 1)
+    _estado_resultados(doc, con, anio, mes)
+    manuales = [r["sucursal"] for r in reportes.resultados_mes(con, anio, mes)
+                if r["ventas_manual"] or r["utilidad_manual"]]
+    if manuales:
+        _nota(doc, "Cifras capturadas manualmente (no calculadas por el programa): "
+                   + ", ".join(manuales) + ".")
+    salida = Path(salida)
+    doc.save(str(salida))
+    resultados.registrar_generado(con, anio, mes, str(salida))
     return salida

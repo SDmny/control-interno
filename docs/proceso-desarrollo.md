@@ -30,13 +30,16 @@ Cómo se trabaja en este repo. Es un proceso ligero, pero sigue los mismos pasos
   | Ctrl+T | Cambiar entre vista lateral y tabla completa |
   | Enter / F2 en la tabla | Abrir la fila seleccionada para editar |
   | Enter en un campo | Pasar al siguiente campo, como en Excel |
-  | Alt+← / Alt+→ | Mes anterior o siguiente |
+  | Alt+← / Alt+→ | Mes anterior o siguiente (en Concentrado anual, año) |
   | Ctrl+F | Ir a los filtros (fecha inicial) |
   | Ctrl+E | Exportar a Excel la vista actual |
   | Supr en la tabla | Eliminar el registro seleccionado (con confirmación; Enter = no) |
   | Espacio en la tabla | Marcar o desmarcar la casilla de las filas seleccionadas |
   | Ctrl+M / Ctrl+Shift+M | Faltantes: marcar como atendido / por atender |
   | Ctrl+O | Faltantes: ver el corte de la incidencia en Registro diario |
+  | Enter / F2 en el concentrado | Abrir el mes de la celda (o capturar el gasto en la vista de gastos) |
+  | Ctrl+G | Estado de resultados: generar el documento |
+  | Ctrl+R | Estado de resultados: restaurar las cifras calculadas |
   | Alt+letra subrayada | Menús (Alt+E Empresa, Alt+C Catálogos…), botones y filtros |
   | Ventanas de sí/no | Enter = botón marcado, S = sí, N = no, Esc = no |
 
