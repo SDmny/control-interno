@@ -11,7 +11,7 @@ La ERS no tiene historias de usuario (HU); el seguimiento va por RF.
 - **en curso**: ya hay lógica (repos, servicios, importación o informes) con pruebas, pero falta la pantalla o una parte del RF.
 - **hecho**: el contador lo puede usar desde el programa y tiene pruebas.
 
-Revisado el 21/12/2026 con el bloque G (acceso y primer uso), 360 pruebas pasando.
+Revisado el 21/12/2026 con RF-36 completo (pistas con Alt, F1, Ctrl+1..7, Ctrl+Tab), 383 pruebas pasando.
 
 ## Lo que ya está (base)
 
@@ -82,7 +82,7 @@ Prioridad según la ERS (Alta / Media).
 | RF-33 | Migración desde los Excel actuales | Alta | B | hecho | Varios archivos a la vez, vista previa con filas válidas y con error, columnas no reconocidas con mapeo guardado (`mapeo_importacion`), omitir o reemplazar cortes existentes, todo en una transacción, resumen y filas con error a Excel. |
 | RF-34 | Respaldo y restauración local | Alta | H | hecho | Menú Respaldos: respaldar ahora a una carpeta o USB con contraseña opcional, historial, restaurar el seleccionado o un archivo (antes hace un respaldo de lo actual; archivo dañado o de otra aplicación: mensaje de la ERS y no se toca nada). Automático al cerrar el programa según la frecuencia (una vez al día por omisión), conserva los últimos 30. La barra de estado avisa tras 7 días sin respaldo manual. |
 | RF-35 | Configuración y variables del sistema | Media | H | hecho | Menú Configuración: umbral de faltantes (negativo: mensaje de la ERS), carpeta, frecuencia y número de respaldos, días para el aviso, plantilla del informe y minutos de inactividad. Ctrl+S valida y aplica de inmediato, Esc descarta; cada cambio queda en la bitácora. El formato de moneda queda fijo en pesos ($ 1,234.50) como pide la ERS. |
-| RF-36 | Atajos de teclado y pistas con Alt | Alta | todos | en curso | Atajos en Registro diario, Corte del mes, Faltantes, Concentrado anual, Estado de resultados, Reportes, Respaldos, Cierre, Configuración, Acceso, Asistente de primer uso y Perfil (tabla en `proceso-desarrollo.md`); menús y botones con letra subrayada (Alt+letra). Faltan las pistas por niveles al soltar Alt, F1 con la lista de atajos, Ctrl+Tab y Ctrl+1..9 para módulos. |
+| RF-36 | Atajos de teclado y pistas con Alt | Alta | todos | hecho | Pistas por niveles al soltar Alt (`ui/widgets/pistas.py`), F1 con la lista de atajos, Ctrl+1..7 para los módulos, Ctrl+Tab Empresa/Sucursal (Ctrl+Shift+Tab siguiente sucursal), Ctrl+E exportar vista, Ctrl+P generar; mapa único en `ui/atajos.py` (tabla en `proceso-desarrollo.md`). Menús con letra en cada opción (Alt+E, D = Datos de la empresa). |
 
 ## Fuera de la ERS (pedido del cliente)
 

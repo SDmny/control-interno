@@ -129,7 +129,7 @@ class EstadoResultados(Pantalla):
             fila.addWidget(w)
         fila.addStretch()
         self.btn_generar = QPushButton("&Generar documento…")
-        self.btn_generar.setToolTip("Guardar el estado de resultados en Word (Ctrl+G)")
+        self.btn_generar.setToolTip("Guardar el estado de resultados en Word (Ctrl+G o Ctrl+P)")
         self.btn_generar.setAutoDefault(False)
         self.btn_generar.clicked.connect(self._generar_con_dialogo)
         fila.addWidget(self.btn_generar)
@@ -238,7 +238,8 @@ class EstadoResultados(Pantalla):
         return marco
 
     def _crear_atajos(self) -> None:
-        atajos = [("Ctrl+G", self._generar_con_dialogo), ("Ctrl+F", self.enfocar_filtros),
+        atajos = [("Ctrl+G", self._generar_con_dialogo), ("Ctrl+P", self._generar_con_dialogo),
+                  ("Ctrl+F", self.enfocar_filtros),
                   ("Ctrl+T", self.btn_vista.toggle), ("Ctrl+S", self.guardar),
                   ("Ctrl+R", self.restaurar_calculadas),
                   ("Alt+Left", lambda: self.mover_mes(-1)), ("Alt+Right", lambda: self.mover_mes(1))]
