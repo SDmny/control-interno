@@ -3,8 +3,9 @@ import sqlite3
 from datetime import datetime
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont, QKeySequence
+from PySide6.QtGui import QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
+    QApplication,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -22,14 +23,16 @@ from control_interno import NOMBRE_APP
 from control_interno.repos import configuracion, cortes, empresa, sucursales
 from control_interno.servicios import respaldos
 
-from .modulos import CATALOGOS, MODULOS
 from .acceso import DialogoAcceso
-from .widgets.divisor import Divisor
-from .widgets.inactividad import VigilanteInactividad
+from .modulos import CATALOGOS, MODULOS
 from .modulos.base import Pantalla
 from .modulos.corte_mes import CorteMes
 from .modulos.migracion import Migracion
 from .modulos.registro_diario import RegistroDiario
+from .widgets.dialogo_atajos import DialogoAtajos
+from .widgets.divisor import Divisor
+from .widgets.inactividad import VigilanteInactividad
+from .widgets.pistas import Pista, Pistas, asignar_letras
 
 # Menú superior (RF-08). Las opciones que están en CATALOGOS abren su pantalla;
 # si alguna no tuviera pantalla todavía, avisa que está pendiente.
@@ -39,11 +42,20 @@ MENUS = {
     "Cierre de ejercicio": ["Cerrar ejercicio"],
     "Respaldos": ["Respaldar ahora", "Restaurar respaldo"],
     "Configuración": ["Parámetros del sistema", "Bloquear ahora"],
+    "Ayuda": ["Atajos de teclado"],
 }
 # Letra de cada menú con Alt (Alt+E abre Empresa, etc.).
 TITULOS_MENU = {"Empresa": "&Empresa", "Catálogos": "&Catálogos",
                 "Cierre de ejercicio": "C&ierre de ejercicio", "Respaldos": "&Respaldos",
-                "Configuración": "C&onfiguración"}
+                "Configuración": "C&onfiguración", "Ayuda": "Ay&uda"}
+# Letra de cada opción dentro de su menú: Alt+E, D abre Datos de la empresa (RF-36).
+TEXTOS_OPCION = {"Datos de la empresa": "&Datos de la empresa",
+                 "Perfil del contador": "&Perfil del contador",
+                 "Sucursales": "&Sucursales", "Turnos": "&Turnos", "Cajeros": "&Cajeros",
+                 "Cerrar ejercicio": "&Cerrar ejercicio",
+                 "Respaldar ahora": "&Respaldar ahora", "Restaurar respaldo": "Re&staurar respaldo",
+                 "Parámetros del sistema": "&Parámetros del sistema",
+                 "Bloquear ahora": "&Bloquear ahora", "Atajos de teclado": "&Atajos de teclado"}
 
 
 class VentanaPrincipal(QMainWindow):
@@ -55,10 +67,13 @@ class VentanaPrincipal(QMainWindow):
         self.setMinimumSize(1100, 650)
         self.resize(1280, 760)
 
+        self._ultima_sucursal: int | None = None  # para Ctrl+Tab
         self._crear_menu()
         self._crear_cuerpo()
         self._crear_barra_estado()
+        self._crear_atajos()
         self.cargar_contexto()
+        self.pistas = Pistas(self)  # KeyTips al soltar Alt (RF-36)
 
         # ERS 3.3.2: tras los minutos sin uso de Configuración se pide otra vez la contraseña.
         self.vigilante = VigilanteInactividad(con, parent=self)
@@ -72,18 +87,19 @@ class VentanaPrincipal(QMainWindow):
         for titulo, opciones in MENUS.items():
             menu = self.menuBar().addMenu(TITULOS_MENU[titulo])
             for opcion in opciones:
-                accion = menu.addAction(opcion)
+                accion = menu.addAction(TEXTOS_OPCION.get(opcion, opcion))
                 if opcion == "Bloquear ahora":
                     accion.triggered.connect(self.bloquear)
+                elif opcion == "Atajos de teclado":
+                    accion.triggered.connect(self.mostrar_atajos)
                 elif opcion in CATALOGOS:
                     accion.triggered.connect(lambda _=False, o=opcion: self.abrir_desde_menu(o))
                 else:
                     accion.triggered.connect(lambda _=False, o=opcion: self._pendiente(o))
                 self.acciones[opcion] = accion
-        # Ctrl+E es "Exportar a Excel la vista actual" (RF-36); la empresa se abre con Alt+E.
-        self.acciones["Sucursales"].setShortcut(QKeySequence("Ctrl+1"))
-        self.acciones["Turnos"].setShortcut(QKeySequence("Ctrl+2"))
-        self.acciones["Cajeros"].setShortcut(QKeySequence("Ctrl+3"))
+        # Ctrl+E es "Exportar a Excel la vista actual" y Ctrl+1..7 los módulos (RF-36);
+        # la empresa se abre con Alt+E, D y los catálogos con Alt+C y su letra.
+        self.acciones["Atajos de teclado"].setShortcut(QKeySequence("F1"))
         self.acciones["Respaldar ahora"].setShortcut(QKeySequence("Ctrl+B"))
         self.acciones["Parámetros del sistema"].setShortcut(QKeySequence("Ctrl+,"))
         self.acciones["Bloquear ahora"].setShortcut(QKeySequence("Ctrl+L"))
@@ -136,6 +152,15 @@ class VentanaPrincipal(QMainWindow):
         self.divisor = central
 
         self.setCentralWidget(central)
+
+    def _crear_atajos(self) -> None:
+        """Atajos de toda la ventana (RF-36). La lista completa está en ui/atajos.py."""
+        for i in range(min(self.pestanas.count(), 9)):
+            QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self, activated=lambda i=i: self.ir_a_modulo(i))
+        QShortcut(QKeySequence("Ctrl+Tab"), self, activated=self.alternar_contexto)
+        # Shift+Tab llega como Backtab según el sistema; se registran las dos formas.
+        for tecla in ("Ctrl+Shift+Tab", "Ctrl+Shift+Backtab"):
+            QShortcut(QKeySequence(tecla), self, activated=self.siguiente_sucursal)
 
     def _crear_barra_estado(self) -> None:
         self.lbl_empresa = QLabel()
@@ -273,6 +298,93 @@ class VentanaPrincipal(QMainWindow):
     def volver(self) -> None:
         self.paginas.setCurrentIndex(0)
 
+    # --- teclado (RF-36) -------------------------------------------------------------------
+    def ir_a_modulo(self, indice: int) -> Pantalla | None:
+        """Ctrl+1..7: muestra el módulo y deja el foco en su primer campo."""
+        if not 0 <= indice < self.pestanas.count():
+            return None
+        self.volver()
+        self.pestanas.setCurrentIndex(indice)
+        pantalla = self.pestanas.currentWidget()
+        self._enfocar_dentro(pantalla)
+        return pantalla
+
+    def _enfocar_dentro(self, pantalla: QWidget) -> None:
+        """Foco al primer control de la pantalla, para que sus atajos funcionen de inmediato."""
+        if pantalla.isAncestorOf(QApplication.focusWidget()):
+            return
+        w = pantalla.nextInFocusChain()
+        while w is not pantalla and w is not None:
+            if (pantalla.isAncestorOf(w) and w.isVisible() and w.isEnabled()
+                    and w.focusPolicy() & Qt.TabFocus):
+                w.setFocus(Qt.ShortcutFocusReason)
+                return
+            w = w.nextInFocusChain()
+        pantalla.setFocus(Qt.ShortcutFocusReason)
+
+    def _filas_sucursal(self) -> list[int]:
+        return [i for i in range(self.barra_lateral.count())
+                if self.barra_lateral.item(i).flags() & Qt.ItemIsSelectable
+                and self.barra_lateral.item(i).data(Qt.UserRole) is not None]
+
+    def alternar_contexto(self) -> None:
+        """Ctrl+Tab: de Vista general a la última sucursal elegida y de regreso."""
+        filas = self._filas_sucursal()
+        if self._contexto is not None:
+            self.barra_lateral.setCurrentRow(1)  # Vista general
+            return
+        if not filas:
+            self.statusBar().showMessage("No hay sucursales activas. Agréguelas en Catálogos › "
+                                         "Sucursales (Alt+C, S).", 6000)
+            return
+        fila = next((i for i in filas
+                     if self.barra_lateral.item(i).data(Qt.UserRole) == self._ultima_sucursal),
+                    filas[0])
+        self.barra_lateral.setCurrentRow(fila)
+
+    def siguiente_sucursal(self) -> None:
+        """Ctrl+Shift+Tab: la sucursal que sigue en la barra lateral (después de la última, la primera)."""
+        filas = self._filas_sucursal()
+        if not filas:
+            self.alternar_contexto()  # explica que no hay
+            return
+        actual = self.barra_lateral.currentRow()
+        self.barra_lateral.setCurrentRow(next((i for i in filas if i > actual), filas[0]))
+
+    def mostrar_atajos(self) -> None:
+        """F1: la lista de atajos, con los de la pantalla abierta primero."""
+        DialogoAtajos(self.pantalla_visible().titulo, self).exec()
+
+    def pistas_raiz(self) -> list[Pista]:
+        """Primer nivel de las pistas: menús, barra lateral y módulos (o la pantalla del menú)."""
+        pistas = self.pistas.pistas_menus()
+        actual = self.barra_lateral.currentItem()
+        pistas.append(Pista(
+            nombre="Barra lateral", preferida="L",
+            rect=self.pistas.rect_en_ventana(
+                self.barra_lateral.viewport(),
+                self.barra_lateral.visualItemRect(actual) if actual else None),
+            accion=lambda: self.barra_lateral.setFocus(Qt.ShortcutFocusReason), lugar="centro"))
+        if self.paginas.currentWidget() is self.pestanas:
+            barra = self.pestanas.tabBar()
+
+            def nivel_pantalla() -> list[Pista]:
+                return asignar_letras(self.pistas.pistas_de(self.pestanas.currentWidget(),
+                                                            nivel_pantalla))
+
+            for i in range(self.pestanas.count()):
+                pistas.append(Pista(
+                    nombre=self.pestanas.tabText(i), preferida=str(i + 1),
+                    rect=self.pistas.rect_en_ventana(barra, barra.tabRect(i)),
+                    accion=lambda i=i: self.ir_a_modulo(i), siguiente=nivel_pantalla))
+        else:
+            pagina = self.paginas.currentWidget()
+            volver = pagina.findChild(QPushButton, "volver")
+            pistas.append(Pista(nombre="Volver a los módulos", preferida="V",
+                                rect=self.pistas.rect_en_ventana(volver), accion=self.volver))
+            pistas += self.pistas.pistas_de(pagina.pantalla)
+        return asignar_letras(pistas)
+
     def abrir_migracion(self) -> None:
         """Al terminar el asistente (paso 5): la pestaña Importar y exportar."""
         self.volver()
@@ -335,6 +447,8 @@ class VentanaPrincipal(QMainWindow):
             return
         id_sucursal = actual.data(Qt.UserRole)
         self._contexto = id_sucursal
+        if id_sucursal is not None:
+            self._ultima_sucursal = id_sucursal
         for pantalla in self.pantallas:
             pantalla.cambiar_contexto(id_sucursal)
         self.lbl_sucursal.setText(
