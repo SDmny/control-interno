@@ -1,4 +1,5 @@
 import os
+import tempfile
 
 import pytest
 
@@ -6,6 +7,8 @@ from control_interno.db import abrir_bd, migrar
 
 # Las pruebas de pantallas corren sin ventana visible.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# Respaldos automáticos y demás archivos del programa van a una carpeta temporal.
+os.environ["CONTROL_INTERNO_DATOS"] = tempfile.mkdtemp(prefix="ci-pruebas-")
 
 
 @pytest.fixture

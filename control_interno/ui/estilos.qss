@@ -294,3 +294,9 @@ QSplitter::handle:hover { background: @turquesa_claro; }
     border-top: 2px solid @ciruela_claro;
     border-radius: 0;
 }
+
+/* Aviso de respaldo fuera del equipo (RF-34) */
+#avisoRespaldo {
+    color: @faltante;
+    font-weight: 600;
+}

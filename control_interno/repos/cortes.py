@@ -7,7 +7,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import date
 
-from control_interno.repos import configuracion
+from control_interno.repos import cierres, configuracion
 from control_interno.servicios.corte import calcular_diferencia, genera_faltante
 
 MSG_SUCURSAL = "Seleccione una sucursal activa."
@@ -111,7 +111,7 @@ def validar(con: sqlite3.Connection, d: DatosCorte, id_registro: int | None = No
     """
     hoy = hoy or date.today()
     anterior = obtener(con, id_registro) if id_registro is not None else None
-    if anterior is not None and anterior["archivado"]:
+    if anterior is not None and cierres.corte_cerrado(con, anterior):
         raise ValueError(MSG_CERRADO)
     if d.id_sucursal is None or not con.execute(
             "SELECT 1 FROM sucursal WHERE id_sucursal = ? AND activa = 1", (d.id_sucursal,)).fetchone():
@@ -124,7 +124,8 @@ def validar(con: sqlite3.Connection, d: DatosCorte, id_registro: int | None = No
         raise ValueError(MSG_TURNO)
     if d.fecha > hoy:
         raise ValueError(MSG_FECHA_FUTURA)
-    # Fecha anterior al último cierre (RF-09): se valida cuando exista el cierre de ejercicio.
+    if cierres.fecha_cerrada(con, d.fecha):  # RF-09: no se captura antes del último cierre
+        raise ValueError(cierres.msg_fecha_cerrada(cierres.ultimo_cierre(con)))
     existente = buscar(con, d.id_sucursal, d.id_turno, d.fecha)
     if existente is not None and existente != id_registro:
         raise CorteDuplicado(existente)
@@ -187,7 +188,7 @@ def eliminar(con: sqlite3.Connection, id_registro: int) -> None:
     r = obtener(con, id_registro)
     if r is None:
         raise ValueError(MSG_FALLO_ELIMINAR)
-    if r["archivado"]:
+    if cierres.corte_cerrado(con, r):
         raise ValueError(MSG_CERRADO)
     sucursal = con.execute("SELECT nombre FROM sucursal WHERE id_sucursal = ?",
                            (r["id_sucursal"],)).fetchone()[0]

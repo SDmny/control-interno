@@ -9,7 +9,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import date
 
-from control_interno.repos import reportes
+from control_interno.repos import cierres, reportes
 
 MSG_IMPORTE = "Ingrese un importe válido igual o mayor a cero."
 MSG_FALLO = "No se pudo guardar el estado de resultados. Intente nuevamente."
@@ -35,11 +35,8 @@ def es_mes_anterior(anio: int, mes: int, hoy: date | None = None) -> bool:
 
 
 def mes_cerrado(con: sqlite3.Connection, anio: int, mes: int) -> bool:
-    """El mes ya se archivó con un cierre de ejercicio (RF-09)."""
-    fila = con.execute(
-        "SELECT 1 FROM registro_diario WHERE archivado = 1 AND fecha BETWEEN ? AND ? LIMIT 1",
-        (f"{anio:04d}-{mes:02d}-01", f"{anio:04d}-{mes:02d}-31")).fetchone()
-    return fila is not None
+    """El mes ya entró en un cierre de ejercicio (RF-09)."""
+    return cierres.mes_cerrado(con, anio, mes)
 
 
 def _validar(d: DatosMes) -> None:

@@ -18,6 +18,8 @@ from pathlib import Path
 import openpyxl
 from openpyxl.styles import Font
 
+from control_interno.repos import cierres
+
 from . import excel_concentrado, excel_cortes, guardar
 from .comun import VERSION_PLANTILLA
 
@@ -102,6 +104,7 @@ def analizar(con, ruta: Path | str, mapeo: dict[str, str] | None = None) -> Arch
 
     if res.hojas or res.es_plantilla:
         archivo.tipo, archivo.cortes = CORTES, res
+        _apartar_cerrados(con, res)
         archivo.existentes = sum(
             guardar.existe_corte(con, c.sucursal, c.turno, c.fecha.isoformat()) for c in res.cortes)
         if res.es_plantilla:
@@ -123,9 +126,36 @@ def analizar(con, ruta: Path | str, mapeo: dict[str, str] | None = None) -> Arch
         return archivo
     if concentrado.ventas:
         archivo.tipo, archivo.concentrado = CONCENTRADO, concentrado
+        _quitar_meses_cerrados(con, concentrado)
     else:
         archivo.problema = MSG_FORMATO
     return archivo
+
+
+def _apartar_cerrados(con, res: excel_cortes.Resultado) -> None:
+    """RF-09: los cortes con fecha de un ejercicio cerrado pasan a la lista de errores."""
+    ultimo = cierres.ultimo_cierre(con)
+    if ultimo is None:
+        return
+    abiertos = []
+    for c in res.cortes:
+        if c.fecha <= ultimo:
+            res.errores.append(excel_cortes.ErrorFila(
+                c.hoja, c.fila, cierres.msg_fecha_cerrada(ultimo), c.sucursal, c.turno))
+        else:
+            abiertos.append(c)
+    res.cortes = abiertos
+
+
+def _quitar_meses_cerrados(con, res: excel_concentrado.Resultado) -> None:
+    """RF-09: los meses ya cerrados del concentrado no se importan (se avisa cuántos)."""
+    antes = len(res.ventas) + len(res.utilidades)
+    res.ventas = [v for v in res.ventas if not cierres.mes_cerrado(con, v.anio, v.mes)]
+    res.utilidades = [u for u in res.utilidades if not cierres.mes_cerrado(con, u.anio, u.mes)]
+    quitados = antes - len(res.ventas) - len(res.utilidades)
+    if quitados:
+        res.avisos.append(f"Se omitieron {quitados} datos de meses que pertenecen a un ejercicio "
+                          "cerrado.")
 
 
 def importar(con, archivos: list[Archivo], reemplazar: bool) -> Resumen:

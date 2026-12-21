@@ -47,6 +47,11 @@ Cómo se trabaja en este repo. Es un proceso ligero, pero sigue los mismos pasos
   | Ctrl+Shift+C | Reportes: copiar los renglones del mes anterior a la pestaña actual |
   | Ctrl+PgDn / Ctrl+PgUp | Reportes: pestaña de llenado siguiente o anterior |
   | Ctrl+Shift+G / Ctrl+H | Reportes: panel de gráficas / documentos generados (Enter abre el documento) |
+  | Ctrl+B | Respaldos › Respaldar ahora (con la pantalla abierta, respalda) |
+  | Ctrl+R / Ctrl+Shift+R | Respaldos: restaurar desde un archivo / el respaldo elegido en la lista |
+  | Ctrl+O | Respaldos: abrir la carpeta del respaldo elegido |
+  | Ctrl+Enter | Cierre de ejercicio: cerrar hasta el fin del mes elegido (Alt+← / Alt+→ cambian el mes) |
+  | Ctrl+, | Configuración (Ctrl+S guarda y aplica, Esc descarta) |
   | Alt+letra subrayada | Menús (Alt+E Empresa, Alt+C Catálogos…), botones y filtros |
   | Ventanas de sí/no | Enter = botón marcado, S = sí, N = no, Esc = no |
 

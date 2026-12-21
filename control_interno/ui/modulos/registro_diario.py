@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from control_interno.repos import cajeros, configuracion, cortes, sucursales, turnos
+from control_interno.repos import cajeros, cierres, configuracion, cortes, sucursales, turnos
 from control_interno.servicios.corte import EstadoCorte, calcular_diferencia, estado
 from control_interno.servicios.dinero import formato_mxn
 from control_interno.ui import tema
@@ -340,7 +340,7 @@ class RegistroDiario(Pantalla):
         self.id_actual = None
         self.tabla.clearSelection()
         self.lbl_form.setText("Nuevo corte")
-        self.fecha.setMaximumDate(QDate.currentDate())
+        self._limitar_fecha()
         self.fecha.blockSignals(True)
         self.fecha.setDate(QDate(fecha or date.today()))
         self.fecha.blockSignals(False)
@@ -355,13 +355,22 @@ class RegistroDiario(Pantalla):
         self._recalcular()
         self.fecha.setFocus()
 
+    def _limitar_fecha(self, cerrado_visible: bool = False) -> None:
+        """Sin fechas futuras ni anteriores al último cierre (RF-10, RF-09). Al editar un corte
+        ya cerrado se deja ver su fecha (el formulario queda bloqueado)."""
+        hoy = QDate.currentDate()
+        abierta = None if cerrado_visible else cierres.primera_fecha_abierta(self.con)
+        minimo = QDate(abierta) if abierta else QDate(2000, 1, 1)
+        self.fecha.setMinimumDate(minimo if minimo <= hoy else hoy)
+        self.fecha.setMaximumDate(hoy)
+
     def editar(self, id_registro: int) -> None:
         r = cortes.obtener(self.con, id_registro)
         if r is None:
             return
         self.id_actual = id_registro
         self.lbl_form.setText("Editar corte")
-        self.fecha.setMaximumDate(QDate.currentDate())
+        self._limitar_fecha(cerrado_visible=True)
         self.fecha.blockSignals(True)
         self.fecha.setDate(QDate.fromString(r["fecha"], "yyyy-MM-dd"))
         self.fecha.blockSignals(False)
@@ -382,9 +391,10 @@ class RegistroDiario(Pantalla):
         self.txt_concepto.setText(r["concepto_salida"] or "")
         self._carga = r  # lo guardado, para saber si cambian fecha o turno
         self._revisar_duplicado()
-        self._mostrar_error(cortes.MSG_CERRADO if r["archivado"] else "")
-        self._habilitar_edicion(not r["archivado"])
-        self.btn_eliminar.setVisible(not r["archivado"])
+        cerrado = cierres.corte_cerrado(self.con, r)
+        self._mostrar_error(cortes.MSG_CERRADO if cerrado else "")
+        self._habilitar_edicion(not cerrado)
+        self.btn_eliminar.setVisible(not cerrado)
         self._seleccionar_fila(id_registro)
         self._recalcular()
 

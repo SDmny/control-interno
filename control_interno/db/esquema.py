@@ -33,10 +33,19 @@ def version_esquema(con: sqlite3.Connection) -> int:
     return int(fila["valor"]) if fila else 0
 
 
+def version_disponible() -> int:
+    """Número de la última migración que trae el programa."""
+    return max(numero for numero, _ in _migraciones())
+
+
+def hay_migraciones_pendientes(con: sqlite3.Connection) -> bool:
+    return version_esquema(con) < version_disponible()
+
+
 def migrar(con: sqlite3.Connection) -> int:
     """Aplica las migraciones pendientes y regresa la versión final.
 
-    TODO (ERS 3.3.5): hacer respaldo antes de migrar una base que ya tiene datos.
+    Antes de migrar una base con datos, app.py hace un respaldo previo (ERS 3.3.5, RF-34).
     """
     actual = version_esquema(con)
     for numero, sql in _migraciones():
