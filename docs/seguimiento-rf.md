@@ -11,7 +11,7 @@ La ERS no tiene historias de usuario (HU); el seguimiento va por RF.
 - **en curso**: ya hay lógica (repos, servicios, importación o informes) con pruebas, pero falta la pantalla o una parte del RF.
 - **hecho**: el contador lo puede usar desde el programa y tiene pruebas.
 
-Revisado el 13/12/2026 con el bloque E (concentrado anual y estado de resultados), 230 pruebas pasando.
+Revisado el 21/12/2026 con el bloque F (reportes, gráficas y formularios de llenado), 281 pruebas pasando.
 
 ## Lo que ya está (base)
 
@@ -31,6 +31,9 @@ Revisado el 13/12/2026 con el bloque E (concentrado anual y estado de resultados
 | Filtro de rango de fechas con mes anterior y siguiente; exportar a Excel la vista en pantalla | `ui/widgets/rango_fechas.py`, `informes/exportar_excel.exportar_vista()` | 8 |
 | Matrices anuales (ventas totales, netas, % y gastos) calculadas al consultar; captura de gastos y estado de resultados por sucursal con cifras manuales marcadas | `repos/concentrado.py`, `repos/resultados.py`, `db/migraciones/004_estado_resultados.sql` | 9 |
 | Abrir un mes del concentrado en Corte del mes desde otra pantalla (señal `abrir_periodo`) y ventana para capturar un importe | `ui/modulos/base.py`, `ui/widgets/dialogo_importe.py` | 9 |
+| Tipos de reporte de la ERS (cuáles secciones lleva cada uno) y revisión de meses faltantes del periodo | `informes/secciones.py`, `repos/reportes.meses_faltantes()` | 10 |
+| Gráficas (ventas por sucursal, por sucursal y turno, ganancia neta) que salen igual en el Word y en pantalla | `informes/graficas.py` | 10 |
+| Tabla de captura tipo Excel (Enter pasa a la siguiente celda, renglón vacío al final, celdas inválidas en rojo) | `ui/widgets/tabla_llenado.py` | 10 |
 | Abrir un corte en Registro diario desde otra pantalla (señal `abrir_corte`) y eliminar cortes con confirmación | `ui/modulos/base.py`, `repos/cortes.eliminar()` | 8 |
 
 ## Tabla de RF
@@ -68,8 +71,8 @@ Prioridad según la ERS (Alta / Media).
 | RF-27 | Estado y filtro predeterminado en faltantes | Alta | D | hecho | Abre con Por atender del mes en curso; botón "Pendientes del mes" para regresar a esa vista. |
 | RF-28 | Estado de resultados mensual | Alta | E | hecho | Pestaña Estado de resultados (solo Vista general; en una sucursal queda deshabilitada con el mensaje de la ERS): una fila por sucursal con ventas, costo, gastos, utilidad y %, igual que el Informe Financiero. “Generar documento” guarda el Word y deja registro en `estado_resultados` y `reportes_generados`. |
 | RF-29 | Pre-llenado y confirmación de modificaciones | Alta | E | hecho | Ventas y utilidad llegan calculadas; al salir de la casilla alterada pregunta “Ha alterado un valor calculado automáticamente…”; sí = cifra manual (fondo turquesa claro, también en la tabla y en el Word), no = vuelve la calculada. “Restaurar” (Ctrl+R) quita las manuales. |
-| RF-30 | Generador de reportes ejecutivos | Alta | F | en curso | El informe Word se genera y tiene pruebas. Falta pantalla Reportes e historial en `reportes_generados`. |
-| RF-31 | Formularios de datos para reportes | Alta | F | en curso | `repos/datos_reporte.py` guarda los renglones de llenado. Falta formulario. |
+| RF-30 | Generador de reportes ejecutivos | Alta | F | hecho | Pestaña Reportes: tipo de reporte (informe financiero completo y los diez de la ERS), mes y año (Alt+←/→), “Generar reporte” (Ctrl+G) guarda lo capturado, pide dónde guardar, ofrece abrir el Word y lo registra en `reportes_generados`. El informe completo usa la portada del cliente (botón Portada…). Si faltan meses avisa con el mensaje de la ERS y el Word los lista al inicio y los resalta en amarillo. Tablas con encabezado ciruela claro y tres gráficas. Historial de documentos (Ctrl+H) con abrir documento o carpeta. |
+| RF-31 | Formularios de datos para reportes | Alta | F | hecho | Al elegir el tipo se cargan sus pestañas de llenado (cuentas por cobrar y por pagar, sueldos, otros informes administrativos). Celdas tipo Excel con texto, fecha (dd/mm/aaaa) e importe; concepto vacío con datos = “Campo obligatorio”, se marca en rojo y no se guarda. Ctrl+S guarda todas las pestañas en una transacción, ligadas al mes; copiar del mes anterior (Ctrl+Shift+C); al cambiar de mes con cambios pregunta si se guardan. Campo de fecha nuevo (migración 005). |
 | RF-32 | Importación y exportación con plantillas Excel | Alta | B | en curso | Pestaña Importar y exportar: exporta cortes por periodo, descarga plantilla vacía con instrucciones y versión, y al importar una plantilla con errores o de otra versión la rechaza completa. Falta la plantilla de catálogos (sucursales, turnos y cajeros). |
 | RF-33 | Migración desde los Excel actuales | Alta | B | hecho | Varios archivos a la vez, vista previa con filas válidas y con error, columnas no reconocidas con mapeo guardado (`mapeo_importacion`), omitir o reemplazar cortes existentes, todo en una transacción, resumen y filas con error a Excel. |
 | RF-34 | Respaldo y restauración local | Alta | H | pendiente | Tabla `historial_respaldos`; `TODO` al cerrar en `app.py`. |
@@ -81,9 +84,9 @@ Prioridad según la ERS (Alta / Media).
 | Qué | Bloque | Estado | Nota |
 |---|---|---|---|
 | Gráfica de ventas totales por sucursal en el informe | F | hecho | Ya sale en el Word. |
-| Gráfica de ventas por sucursal y turno | F | pendiente | |
-| Gráfica de ganancia neta | F | pendiente | Usa `resultados_mes()` / `utilidad_mensual`. |
-| Secciones de llenado del informe (cuentas por cobrar y por pagar, sueldos) | F | en curso | Ya salen en el Word; falta el formulario (va con RF-31). |
+| Gráfica de ventas por sucursal y turno | F | hecho | En el Word (Analíticos de ventas) y en Reportes › Gráficas; con una sucursal elegida muestra solo esa. |
+| Gráfica de ganancia neta | F | hecho | En el Word (Estado de Resultados) y en pantalla; los meses sin utilidad dicen “s/d”. Usa `resultados_mes()` / `utilidad_mensual`. |
+| Secciones de llenado del informe (cuentas por cobrar y por pagar, sueldos) | F | hecho | Formulario en Reportes (RF-31); en el Word solo salen las columnas con datos. |
 
 ## Bloques y orden
 

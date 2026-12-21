@@ -64,6 +64,8 @@ Cuentas por cobrar, cuentas por pagar, gastos detallados y sueldos **no están e
 - **Cortes que ya existen** (misma sucursal, turno y fecha): se elige omitirlos o reemplazarlos; reemplazar pide confirmación.
 - Todo se guarda en una sola transacción: si algo falla, no se modifica ningún registro.
 
-## Pendiente
+## Reportes (bloque F)
 
-- Gráficas por sucursal y turno y de ganancia neta (por ahora el informe trae la de ventas totales por sucursal).
+- El informe trae tres gráficas: ventas del año por sucursal, ventas del mes por sucursal y turno, y ganancia neta por mes.
+- Cuentas por cobrar y por pagar llevan fecha de vencimiento opcional; "Otros informes administrativos" es una sección nueva de solo texto (tema y detalle).
+- Si al periodo le faltan ventas o costo y gastos de alguna sucursal, el Word lo dice al inicio y resalta esos meses. Los meses antes del primero con ventas del año no cuentan como faltantes.

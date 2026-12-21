@@ -25,6 +25,7 @@ COLORES = {
     "cuadra": "#1E7B34",
     "faltante": "#B3261E",
     "sobrante": "#1D5FB4",
+    "error_claro": "#FBE9E8",   # fondo de una celda con dato inválido
 }
 
 
@@ -97,5 +98,36 @@ def icono_vista(tabla: bool) -> QIcon:
         p.drawLine(11.5, 3.5, 11.5, 16.5)
         for y in (7, 10, 13):
             p.drawLine(4.5, y, 9.5, y)
+    p.end()
+    return QIcon(pix)
+
+
+def _lienzo_icono():
+    escala, lado = 2, 20
+    pix = QPixmap(lado * escala, lado * escala)
+    pix.setDevicePixelRatio(escala)
+    pix.fill(Qt.transparent)
+    p = QPainter(pix)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setPen(QPen(QColor(COLORES["turquesa_oscuro"]), 1.6))
+    return pix, p
+
+
+def icono_grafica() -> QIcon:
+    """Tres barras sobre una base: panel de gráficas."""
+    pix, p = _lienzo_icono()
+    p.drawLine(2.5, 17, 17.5, 17)
+    for x, alto in ((4.5, 6), (9, 11), (13.5, 8)):
+        p.fillRect(QRectF(x, 16 - alto, 3, alto), QColor(COLORES["turquesa_oscuro"]))
+    p.end()
+    return QIcon(pix)
+
+
+def icono_historial() -> QIcon:
+    """Hoja con renglones: documentos generados."""
+    pix, p = _lienzo_icono()
+    p.drawRoundedRect(QRectF(4, 2.5, 12, 15), 1.5, 1.5)
+    for y in (7, 10, 13):
+        p.drawLine(6.5, y, 13.5, y)
     p.end()
     return QIcon(pix)
