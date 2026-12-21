@@ -7,10 +7,10 @@ from PySide6.QtCore import QDate, Qt
 from PySide6.QtTest import QTest
 
 from control_interno.repos import cierres, configuracion, cortes
-from control_interno.servicios import respaldos
+from control_interno.servicios import acceso, respaldos
 from control_interno.servicios.periodos import mover_mes, rango_mes
 from control_interno.ui.modulos import base
-from control_interno.ui.modulos.cierre import PALABRA, PantallaCierre
+from control_interno.ui.modulos.cierre import MSG_CONTRASENA, MSG_SIN_CONTRASENA, PantallaCierre
 from control_interno.ui.modulos.configuracion import PantallaConfiguracion
 from control_interno.ui.modulos.registro_diario import RegistroDiario
 from control_interno.ui.modulos.respaldos import MSG_NO_COINCIDE, PantallaRespaldos
@@ -202,18 +202,27 @@ def test_mes_sin_datos_y_alt_flechas(visible):
     assert (p.anio, p.mes) == (2019, 12)
 
 
-def test_palabra_cerrar_si_aun_no_hay_contrasena(ventana, monkeypatch):
+def test_cierre_pide_la_contrasena_del_contador(ventana, monkeypatch):
     p = ventana.abrir_desde_menu("Cerrar ejercicio")
+    avisos = []
+    monkeypatch.setattr(PantallaCierre, "mostrar_aviso", lambda self, t: avisos.append(t))
+    assert not p.pedir_confirmacion_final()  # sin contraseña no se puede cerrar
+    assert avisos == [MSG_SIN_CONTRASENA]
+
+    acceso.crear_contador(ventana.con, "Ana", "secreta123")
     vistos = []
 
     def exec_(dialogo):
         vistos.append(dialogo)
-        dialogo.campo.setText(PALABRA.lower())
+        dialogo.campo.setText("CERRAR")  # ya no basta la palabra
+        dialogo.accept()
+        assert dialogo.lbl_error.text() == MSG_CONTRASENA
+        dialogo.campo.setText("secreta123")
         dialogo.accept()
         return dialogo.result()
     monkeypatch.setattr(DialogoContrasena, "exec", exec_)
     assert p.pedir_confirmacion_final()
-    assert "CERRAR" in vistos[0].findChildren(type(p.lbl_estado))[0].text()
+    assert vistos[0].campo.echoMode() == vistos[0].campo.EchoMode.Password
 
 
 def test_registro_diario_bloquea_lo_cerrado(ventana, monkeypatch, tmp_path):

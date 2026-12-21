@@ -263,6 +263,11 @@ def restaurar(con: sqlite3.Connection, ruta: Path | str, contrasena: str | None 
     previo = crear(con, carpeta_previo or carpeta_automatica(con), "PREVIO", ahora=ahora)
     previo_fila = con.execute("SELECT fecha, ruta, tipo, tamano FROM historial_respaldos "
                               "WHERE ruta = ?", (str(previo),)).fetchone()
+    # RF-01: un respaldo de antes de crear la contraseña no debe dejar el programa sin ella.
+    # Lo mismo con el asistente de primer uso ya terminado (RF-03).
+    contador = con.execute("SELECT * FROM usuario_local WHERE id = 1").fetchone()
+    asistente = con.execute("SELECT clave, valor FROM configuracion_sistema "
+                            "WHERE clave IN ('asistente_paso', 'asistente_completo')").fetchall()
 
     carpeta = tempfile.mkdtemp(prefix="ci-restaura-")
     try:
@@ -278,6 +283,13 @@ def restaurar(con: sqlite3.Connection, ruta: Path | str, contrasena: str | None 
     con.execute("PRAGMA foreign_keys = ON")
     migrar(con)
     with con:
+        if contador is not None and con.execute(
+                "SELECT 1 FROM usuario_local WHERE id = 1").fetchone() is None:
+            con.execute(f"INSERT INTO usuario_local ({', '.join(contador.keys())}) "
+                        f"VALUES ({', '.join('?' * len(contador.keys()))})", tuple(contador))
+        for clave, valor in asistente:
+            con.execute("INSERT OR IGNORE INTO configuracion_sistema (clave, valor) VALUES (?, ?)",
+                        (clave, valor))
         con.execute("INSERT INTO historial_respaldos (fecha, ruta, tipo, tamano) VALUES (?, ?, ?, ?)",
                     tuple(previo_fila))
         con.execute("INSERT INTO bitacora (accion, detalles) VALUES ('RESTAURACION', ?)",

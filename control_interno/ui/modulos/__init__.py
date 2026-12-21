@@ -13,6 +13,7 @@ from .empresa import PantallaEmpresa
 from .estado_resultados import EstadoResultados
 from .faltantes import Faltantes
 from .migracion import Migracion
+from .perfil import PantallaPerfil
 from .registro_diario import RegistroDiario
 from .reportes import Reportes
 from .respaldos import PantallaRespaldos
@@ -32,6 +33,7 @@ MODULOS = [
 # Opción del menú -> pantalla (RF-08).
 CATALOGOS = {
     "Datos de la empresa": PantallaEmpresa,
+    "Perfil del contador": PantallaPerfil,
     "Sucursales": PantallaSucursales,
     "Turnos": PantallaTurnos,
     "Cajeros": PantallaCajeros,

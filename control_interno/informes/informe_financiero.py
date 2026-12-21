@@ -19,6 +19,7 @@ from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor
 
 from control_interno.repos import configuracion, datos_reporte, empresa, reportes, resultados
+from control_interno.servicios import acceso
 from control_interno.servicios.dinero import formato_mxn
 from control_interno.servicios.resultados import porcentaje
 
@@ -269,6 +270,18 @@ def _portada_sencilla(doc, nombre: str, anio: int, titulo: str, mes_texto: str, 
     run.font.size = Pt(tamano)
 
 
+def _responsable(doc, con) -> None:
+    """RF-02: el nombre del contador sale como responsable al final del documento."""
+    nombre = acceso.nombre_contador(con)
+    if not nombre:
+        return
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    p.paragraph_format.space_before = Pt(24)
+    p.add_run("Elaboró: ").bold = True
+    p.add_run(nombre)
+
+
 def _aviso_incompleto(doc, faltan: dict[int, list[str]]) -> None:
     """Primera página después de la portada: qué falta, para que el lector lo sepa."""
     p = doc.add_paragraph()
@@ -318,6 +331,7 @@ def generar(con, anio: int, mes: int, salida: Path | str, plantilla: Path | str 
             _AUTOMATICAS[s.clave](doc, con, anio, mes, faltan)
         else:
             _llenado(doc, con, periodo, s.clave)
+    _responsable(doc, con)
 
     salida = Path(salida)
     doc.save(str(salida))
@@ -336,6 +350,7 @@ def generar_estado_resultados(con, anio: int, mes: int, salida: Path | str) -> P
     _portada_sencilla(doc, _nombre_empresa(con), anio, "Estado de Resultados", f"{MESES[mes - 1]} {anio}", 18)
     _titulo(doc, "Estado de Resultados", 1)
     _estado_resultados(doc, con, anio, mes, {}, grafica=False)
+    _responsable(doc, con)
     salida = Path(salida)
     doc.save(str(salida))
     resultados.registrar_generado(con, anio, mes, str(salida))

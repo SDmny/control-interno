@@ -7,14 +7,24 @@ from control_interno import NOMBRE_APP, __version__
 from control_interno.config import ruta_bd
 from control_interno.db import abrir_bd, hay_migraciones_pendientes, migrar, version_esquema
 from control_interno.repos import cajeros, empresa, sucursales, turnos
-from control_interno.servicios import respaldos
+from control_interno.servicios import acceso, contrasenas, primer_uso, respaldos
 from control_interno.ui import tema
+from control_interno.ui.acceso import DialogoAcceso
+from control_interno.ui.asistente import AsistenteInicial
 from control_interno.ui.ventana_principal import VentanaPrincipal
 
 
+CONTRASENA_DEMO = "prueba123"
+
+
 def _datos_demo(con) -> None:
-    """Solo para desarrollo (python main.py --demo): empresa, sucursales, turnos y cajeros."""
+    """Solo para desarrollo (python main.py --demo): empresa, sucursales, turnos, cajeros y la
+    contraseña "prueba123", sin pasar por el asistente."""
+    if not contrasenas.hay_contrasena(con):
+        acceso.crear_contador(con, "Contador de prueba", CONTRASENA_DEMO)
     if empresa.obtener(con):
+        if not primer_uso.completo(con):
+            primer_uso.terminar(con)
         return
     empresa.guardar(con, "Empresa de prueba")
     ids = [sucursales.crear(con, nombre, clave=clave)
@@ -23,6 +33,20 @@ def _datos_demo(con) -> None:
         turnos.crear_en_varias(con, ids, turno)
     for nombre, preferida in (("Ana López", ids[1]), ("Juan Pérez", None), ("Rosa Medina", ids[0])):
         cajeros.crear(con, nombre, preferida)
+    primer_uso.terminar(con)
+
+
+def iniciar_sesion(con) -> tuple[bool, bool]:
+    """Asistente de primer uso (RF-03) o pantalla de acceso (RF-01).
+
+    Regresa (entró, abrir_migracion). Si cierra el asistente o la pantalla de acceso, no entra.
+    """
+    if primer_uso.requiere_asistente(con):
+        asistente = AsistenteInicial(con)
+        if not asistente.exec():
+            return False, False
+        return True, asistente.abrir_migracion
+    return bool(DialogoAcceso(con).exec()), False
 
 
 def respaldo_previo_a_migrar(con) -> None:
@@ -45,9 +69,14 @@ def ejecutar(argv: list[str] | None = None) -> int:
     if "--demo" in argv:
         _datos_demo(con)
 
-    # TODO: pantalla de acceso (RF-01) y asistente de primer uso (RF-03) antes de esto.
+    entro, abrir_migracion = iniciar_sesion(con)
+    if not entro:
+        con.close()
+        return 0
     ventana = VentanaPrincipal(con)
     ventana.show()
+    if abrir_migracion:
+        ventana.abrir_migracion()
     codigo = app.exec()  # al cerrar la ventana se hace el respaldo automático (RF-34)
     con.close()
     return codigo

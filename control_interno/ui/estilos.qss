@@ -300,3 +300,52 @@ QSplitter::handle:hover { background: @turquesa_claro; }
     color: @faltante;
     font-weight: 600;
 }
+
+/* Acceso y asistente de primer uso (RF-01, RF-03): franja con la marca */
+#marcaAcceso {
+    background: @ciruela;
+}
+#marcaNombre {
+    color: white;
+    font-size: 18pt;
+    font-weight: bold;
+}
+#marcaEmpresa {
+    color: @ciruela_claro;
+}
+#marcaLema {
+    color: @ciruela_claro;
+}
+#pasoAsistente {
+    color: @ciruela_claro;
+    padding: 7px 10px;
+    border-left: 3px solid transparent;
+}
+#pasoAsistente[estado="hecho"] {
+    color: white;
+}
+#pasoAsistente[estado="actual"] {
+    color: white;
+    font-weight: bold;
+    background: @ciruela_oscuro;
+    border-left: 3px solid @turquesa;
+    border-radius: 4px;
+}
+#enlace {
+    background: transparent;
+    color: @turquesa_oscuro;
+    padding: 2px 0;
+    text-align: left;
+}
+#enlace:hover {
+    background: transparent;
+    color: @ciruela;
+    text-decoration: underline;
+}
+#claveRecuperacion {
+    background: @turquesa_claro;
+    color: @texto;
+    border: 1px dashed @turquesa_oscuro;
+    border-radius: 6px;
+    padding: 14px;
+}
