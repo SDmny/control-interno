@@ -9,6 +9,8 @@
 Dos reglas, según la ERS:
   * Plantilla oficial (archivo exportado por el programa, RF-32): si tiene errores o es de otra
     versión, se rechaza completo.
+  * La plantilla de catálogos (sucursales, turnos y cajeros) sigue la misma regla y se guarda
+    antes que los cortes, para que estos encuentren las sucursales nuevas.
   * Libros actuales del contador (RF-33): se importan las filas válidas y las que tienen error se
     listan para corregirlas.
 """
@@ -20,15 +22,16 @@ from openpyxl.styles import Font
 
 from control_interno.repos import cierres
 
-from . import excel_concentrado, excel_cortes, guardar
+from . import excel_catalogos, excel_concentrado, excel_cortes, guardar
 from .comun import VERSION_PLANTILLA
 
 CORTES = "cortes"
 CONCENTRADO = "concentrado"
+CATALOGOS = "catalogos"
 DESCONOCIDO = "desconocido"
 
 MSG_FORMATO = ("No se reconoce el formato del archivo. Debe ser el libro de cortes, el concentrado "
-               "de ventas anual o una plantilla de Control Interno.")
+               "de ventas anual o una plantilla de Control Interno (cortes o catálogos).")
 
 
 @dataclass
@@ -37,6 +40,7 @@ class Archivo:
     tipo: str = DESCONOCIDO
     cortes: excel_cortes.Resultado | None = None
     concentrado: excel_concentrado.Resultado | None = None
+    catalogos: excel_catalogos.Resultado | None = None
     existentes: int = 0          # cortes que ya están en la base
     problema: str | None = None  # error de todo el archivo
 
@@ -46,10 +50,12 @@ class Archivo:
 
     @property
     def es_plantilla(self) -> bool:
-        return bool(self.cortes and self.cortes.es_plantilla)
+        return bool(self.catalogos or (self.cortes and self.cortes.es_plantilla))
 
     @property
     def errores(self) -> list[excel_cortes.ErrorFila]:
+        if self.catalogos:
+            return self.catalogos.errores
         return self.cortes.errores if self.cortes else []
 
     @property
@@ -58,6 +64,8 @@ class Archivo:
             return len(self.cortes.cortes)
         if self.concentrado:
             return len(self.concentrado.ventas) + len(self.concentrado.utilidades)
+        if self.catalogos and not self.catalogos.errores:
+            return self.catalogos.filas
         return 0
 
     @property
@@ -70,6 +78,8 @@ class Archivo:
             return "Plantilla de Control Interno" if self.es_plantilla else "Libro de cortes"
         if self.tipo == CONCENTRADO:
             return "Concentrado de ventas anual"
+        if self.tipo == CATALOGOS:
+            return "Plantilla de catálogos"
         return "Formato no reconocido"
 
 
@@ -80,12 +90,17 @@ class Resumen:
     omitidos: int = 0
     con_error: int = 0
     mensuales: int = 0   # ventas y utilidades mensuales del concentrado
+    catalogos: dict[str, excel_catalogos.Conteo] = field(default_factory=dict)
     rechazados: list[str] = field(default_factory=list)
 
     @property
     def texto(self) -> str:
-        partes = [f"Cortes nuevos: {self.nuevos}", f"reemplazados: {self.reemplazados}",
-                  f"omitidos por existir: {self.omitidos}", f"filas con error: {self.con_error}"]
+        partes = []
+        if self.catalogos:
+            partes += [f"{hoja}: {c.texto}" for hoja, c in self.catalogos.items()]
+        if not self.catalogos or self.nuevos or self.reemplazados or self.omitidos or self.con_error:
+            partes += [f"Cortes nuevos: {self.nuevos}", f"reemplazados: {self.reemplazados}",
+                       f"omitidos por existir: {self.omitidos}", f"filas con error: {self.con_error}"]
         if self.mensuales:
             partes.append(f"datos mensuales del concentrado: {self.mensuales}")
         texto = "Importación terminada. " + " · ".join(partes) + "."
@@ -97,6 +112,8 @@ class Resumen:
 def analizar(con, ruta: Path | str, mapeo: dict[str, str] | None = None) -> Archivo:
     archivo = Archivo(Path(ruta))
     try:
+        if excel_catalogos.es_plantilla(archivo.ruta):
+            return _analizar_catalogos(con, archivo)
         res = excel_cortes.leer(archivo.ruta, mapeo)
     except Exception as e:  # archivo dañado, protegido o que no es .xlsx
         archivo.problema = f"No se pudo abrir el archivo: {e}"
@@ -132,6 +149,26 @@ def analizar(con, ruta: Path | str, mapeo: dict[str, str] | None = None) -> Arch
     return archivo
 
 
+def _analizar_catalogos(con, archivo: Archivo) -> Archivo:
+    """Plantilla de catálogos: cualquier error rechaza el archivo completo."""
+    archivo.tipo = CATALOGOS
+    try:
+        res = excel_catalogos.leer(con, archivo.ruta)
+    except Exception as e:
+        archivo.problema = f"No se pudo leer el archivo: {e}"
+        return archivo
+    archivo.catalogos = res
+    if res.problema:
+        archivo.problema = res.problema
+    elif res.errores:
+        e = res.errores[0]
+        archivo.problema = (f"Error de importación en la fila {e.fila} (hoja {e.hoja}): "
+                            f"{e.mensaje[0].lower()}{e.mensaje[1:]} No se modificó ningún registro.")
+    elif not res.filas:
+        archivo.problema = "La plantilla de catálogos no tiene ningún registro."
+    return archivo
+
+
 def _apartar_cerrados(con, res: excel_cortes.Resultado) -> None:
     """RF-09: los cortes con fecha de un ejercicio cerrado pasan a la lista de errores."""
     ultimo = cierres.ultimo_cierre(con)
@@ -161,12 +198,21 @@ def _quitar_meses_cerrados(con, res: excel_concentrado.Resultado) -> None:
 def importar(con, archivos: list[Archivo], reemplazar: bool) -> Resumen:
     """Guarda todos los archivos aceptados en una sola transacción (BEGIN…COMMIT/ROLLBACK)."""
     resumen = Resumen()
+    # Los catálogos van primero: los cortes de los demás archivos pueden usar sus sucursales.
+    archivos = sorted(archivos, key=lambda a: a.tipo != CATALOGOS)
     with con:
         for a in archivos:
             if a.rechazado:
                 resumen.rechazados.append(a.nombre)
                 continue
-            if a.cortes:
+            if a.catalogos:
+                conteos = excel_catalogos.guardar(con, a.catalogos, a.nombre)
+                for hoja, c in conteos.items():
+                    total = resumen.catalogos.setdefault(hoja, excel_catalogos.Conteo())
+                    total.nuevos += c.nuevos
+                    total.cambios += c.cambios
+                    total.iguales += c.iguales
+            elif a.cortes:
                 origen = "IMPORTACION" if a.es_plantilla else "MIGRACION"
                 conteo = guardar.insertar_cortes(con, a.cortes.cortes, a.nombre, reemplazar, origen)
                 resumen.nuevos += conteo.nuevos

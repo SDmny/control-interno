@@ -25,6 +25,18 @@ def normalizar(texto) -> str:
     return re.sub(r"\s+", " ", t).strip().lower()
 
 
+def leer_instrucciones(hoja) -> dict[str, str]:
+    """Hoja "Instrucciones": etiqueta normalizada (columna A) -> valor (columna B), filas 1 a 10.
+
+    Ej. {"version de plantilla": "1", "tipo de plantilla": "Catálogos"}.
+    """
+    datos = {}
+    for etiqueta, valor in hoja.iter_rows(min_row=1, max_row=10, max_col=2, values_only=True):
+        if etiqueta and valor is not None:
+            datos[normalizar(etiqueta)] = str(valor).strip()
+    return datos
+
+
 def centavos(valor) -> int:
     """Celda (número, None o vacío) -> centavos."""
     if valor is None or valor == "":
