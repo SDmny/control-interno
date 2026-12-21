@@ -23,19 +23,22 @@ from control_interno.repos import configuracion, cortes, empresa, sucursales
 from control_interno.servicios import respaldos
 
 from .modulos import CATALOGOS, MODULOS
+from .acceso import DialogoAcceso
 from .widgets.divisor import Divisor
+from .widgets.inactividad import VigilanteInactividad
 from .modulos.base import Pantalla
 from .modulos.corte_mes import CorteMes
+from .modulos.migracion import Migracion
 from .modulos.registro_diario import RegistroDiario
 
 # Menú superior (RF-08). Las opciones que están en CATALOGOS abren su pantalla;
-# las demás (Perfil del contador, bloque G) todavía avisan que están pendientes.
+# si alguna no tuviera pantalla todavía, avisa que está pendiente.
 MENUS = {
     "Empresa": ["Datos de la empresa", "Perfil del contador"],
     "Catálogos": ["Sucursales", "Turnos", "Cajeros"],
     "Cierre de ejercicio": ["Cerrar ejercicio"],
     "Respaldos": ["Respaldar ahora", "Restaurar respaldo"],
-    "Configuración": ["Parámetros del sistema"],
+    "Configuración": ["Parámetros del sistema", "Bloquear ahora"],
 }
 # Letra de cada menú con Alt (Alt+E abre Empresa, etc.).
 TITULOS_MENU = {"Empresa": "&Empresa", "Catálogos": "&Catálogos",
@@ -44,9 +47,10 @@ TITULOS_MENU = {"Empresa": "&Empresa", "Catálogos": "&Catálogos",
 
 
 class VentanaPrincipal(QMainWindow):
-    def __init__(self, con: sqlite3.Connection):
+    def __init__(self, con: sqlite3.Connection, vigilar_inactividad: bool = True):
         super().__init__()
         self.con = con
+        self.bloqueada = False
         self.setWindowTitle(NOMBRE_APP)
         self.setMinimumSize(1100, 650)
         self.resize(1280, 760)
@@ -56,6 +60,12 @@ class VentanaPrincipal(QMainWindow):
         self._crear_barra_estado()
         self.cargar_contexto()
 
+        # ERS 3.3.2: tras los minutos sin uso de Configuración se pide otra vez la contraseña.
+        self.vigilante = VigilanteInactividad(con, parent=self)
+        self.vigilante.inactivo.connect(self.bloquear)
+        if vigilar_inactividad:
+            self.vigilante.iniciar()
+
     # --- construcción -------------------------------------------------
     def _crear_menu(self) -> None:
         self.acciones = {}
@@ -63,7 +73,9 @@ class VentanaPrincipal(QMainWindow):
             menu = self.menuBar().addMenu(TITULOS_MENU[titulo])
             for opcion in opciones:
                 accion = menu.addAction(opcion)
-                if opcion in CATALOGOS:
+                if opcion == "Bloquear ahora":
+                    accion.triggered.connect(self.bloquear)
+                elif opcion in CATALOGOS:
                     accion.triggered.connect(lambda _=False, o=opcion: self.abrir_desde_menu(o))
                 else:
                     accion.triggered.connect(lambda _=False, o=opcion: self._pendiente(o))
@@ -74,6 +86,7 @@ class VentanaPrincipal(QMainWindow):
         self.acciones["Cajeros"].setShortcut(QKeySequence("Ctrl+3"))
         self.acciones["Respaldar ahora"].setShortcut(QKeySequence("Ctrl+B"))
         self.acciones["Parámetros del sistema"].setShortcut(QKeySequence("Ctrl+,"))
+        self.acciones["Bloquear ahora"].setShortcut(QKeySequence("Ctrl+L"))
 
     def _crear_cuerpo(self) -> None:
         # Barra lateral y contenido separados por un divisor que se puede arrastrar.
@@ -260,6 +273,37 @@ class VentanaPrincipal(QMainWindow):
     def volver(self) -> None:
         self.paginas.setCurrentIndex(0)
 
+    def abrir_migracion(self) -> None:
+        """Al terminar el asistente (paso 5): la pestaña Importar y exportar."""
+        self.volver()
+        self.pestanas.setCurrentWidget(next(p for p in self.pantallas if isinstance(p, Migracion)))
+
+    # --- bloqueo por inactividad (ERS 3.3.2) -------------------------------------------
+    def bloquear(self) -> bool:
+        """Oculta el contenido y pide la contraseña. True si la escribió; si eligió salir, cierra."""
+        if self.bloqueada:
+            return False
+        self.bloqueada = True
+        self.vigilante.pausado = True
+        self.centralWidget().hide()
+        self.menuBar().setEnabled(False)
+        try:
+            desbloqueada = self.pedir_contrasena_bloqueo()
+        finally:
+            self.bloqueada = False
+            self.vigilante.pausado = False
+            self.vigilante.reiniciar()
+        if desbloqueada:
+            self.centralWidget().show()
+            self.menuBar().setEnabled(True)
+            self.cargar_contexto()  # pudo cambiar el nombre del contador o la empresa
+            return True
+        self.close()
+        return False
+
+    def pedir_contrasena_bloqueo(self) -> bool:
+        return bool(DialogoAcceso(self.con, bloqueo=True, parent=self).exec())
+
     def pantalla_visible(self) -> Pantalla:
         pagina = self.paginas.currentWidget()
         return self.pestanas.currentWidget() if pagina is self.pestanas else pagina.pantalla
@@ -302,6 +346,7 @@ class VentanaPrincipal(QMainWindow):
 
     def closeEvent(self, evento) -> None:
         """Respaldo automático al cerrar, como máximo según la frecuencia configurada (RF-34)."""
+        self.vigilante.detener()
         if self.con.in_transaction:  # nada debería quedar a medias; al cerrar se descartaría igual
             self.con.rollback()
         try:

@@ -35,9 +35,9 @@ from control_interno.ui.widgets.divisor import Divisor
 from .base import Pantalla, etiqueta_error, seccion
 from .registro_diario import MESES
 
-PALABRA = "CERRAR"
 MSG_CONTRASENA = "La contraseña no es correcta."
-MSG_PALABRA = f"Escriba {PALABRA} para confirmar."
+MSG_SIN_CONTRASENA = ("Para cerrar un periodo hace falta la contraseña del contador. Cierre y "
+                      "vuelva a abrir el programa para crearla.")
 COLUMNAS_CIERRES = ["Periodo", "Cortes", "Ventas", "Diferencia", "Hecho el"]
 COLUMNAS_DETALLE = ["Sucursal", "Cortes", "Ventas", "Diferencia"]
 
@@ -278,17 +278,14 @@ class PantallaCierre(Pantalla):
 
     # --- cierre ------------------------------------------------------------------------
     def pedir_confirmacion_final(self) -> bool:
-        """Contraseña del contador (RF-09). Mientras no exista (bloque G), se escribe CERRAR."""
-        if contrasenas.hay_contrasena(self.con):
-            dialogo = DialogoContrasena(
-                "Cierre de ejercicio", "Escriba su contraseña para confirmar el cierre.",
-                lambda t: "" if contrasenas.verificar_contador(self.con, t) else MSG_CONTRASENA,
-                aceptar="C&errar", parent=self)
-        else:
-            dialogo = DialogoContrasena(
-                "Cierre de ejercicio", f"Escriba {PALABRA} para confirmar el cierre.",
-                lambda t: "" if t.strip().upper() == PALABRA else MSG_PALABRA,
-                ocultar=False, aceptar="C&errar", parent=self)
+        """RF-09: el cierre se confirma con la contraseña del contador (RF-01)."""
+        if not contrasenas.hay_contrasena(self.con):
+            self.mostrar_aviso(MSG_SIN_CONTRASENA)
+            return False
+        dialogo = DialogoContrasena(
+            "Cierre de ejercicio", "Escriba su contraseña para confirmar el cierre.",
+            lambda t: "" if contrasenas.verificar_contador(self.con, t) else MSG_CONTRASENA,
+            aceptar="C&errar", parent=self)
         return bool(dialogo.exec())
 
     def cerrar(self) -> cierres.Cierre | None:

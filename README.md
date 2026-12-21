@@ -22,7 +22,7 @@ pip install -r requirements-dev.txt
 python main.py
 ```
 
-`python main.py --demo` crea una empresa, tres sucursales (CD, Suc 1, Suc 2) con turnos y cajeros de prueba si la base está vacía.
+`python main.py --demo` crea una empresa, tres sucursales (CD, Suc 1, Suc 2) con turnos y cajeros de prueba si la base está vacía, y la contraseña `prueba123` sin pasar por el asistente de primer uso.
 
 La base se guarda en `%APPDATA%\ControlInterno\control_interno.db`.
 Para usar otra carpeta (por ejemplo, una base de pruebas): `set CONTROL_INTERNO_DATOS=C:\ruta`.

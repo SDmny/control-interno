@@ -11,7 +11,7 @@ La ERS no tiene historias de usuario (HU); el seguimiento va por RF.
 - **en curso**: ya hay lógica (repos, servicios, importación o informes) con pruebas, pero falta la pantalla o una parte del RF.
 - **hecho**: el contador lo puede usar desde el programa y tiene pruebas.
 
-Revisado el 21/12/2026 con el bloque H (respaldos, configuración y cierre), 321 pruebas pasando.
+Revisado el 21/12/2026 con el bloque G (acceso y primer uso), 360 pruebas pasando.
 
 ## Lo que ya está (base)
 
@@ -36,8 +36,9 @@ Revisado el 21/12/2026 con el bloque H (respaldos, configuración y cierre), 321
 | Tabla de captura tipo Excel (Enter pasa a la siguiente celda, renglón vacío al final, celdas inválidas en rojo) | `ui/widgets/tabla_llenado.py` | 10 |
 | Respaldo `.ci-respaldo` (SQLite comprimida, cifrado AES-GCM opcional) con verificación al restaurar; respaldo previo antes de migrar el esquema | `servicios/respaldos.py`, `app.py` | 11 |
 | Cierre hasta fin de mes: consulta `cierres.fecha_cerrada()` / `mes_cerrado()` y triggers que impiden tocar cortes cerrados | `repos/cierres.py`, `db/migraciones/006_cierre_respaldos.sql` | 11 |
-| Contraseñas con scrypt (las usará RF-01) y ventana para escribir una contraseña | `servicios/contrasenas.py`, `ui/widgets/dialogo_contrasena.py` | 11 |
+| Contraseñas con scrypt, bloqueo por intentos guardado en la base y clave de recuperación; ventana para escribir una contraseña | `servicios/contrasenas.py`, `servicios/acceso.py`, `ui/widgets/dialogo_contrasena.py` | 11, 12 |
 | Abrir un corte en Registro diario desde otra pantalla (señal `abrir_corte`) y eliminar cortes con confirmación | `ui/modulos/base.py`, `repos/cortes.eliminar()` | 8 |
+| Arranque: asistente de primer uso o pantalla de acceso antes de la ventana principal; bloqueo por inactividad | `app.py`, `ui/asistente.py`, `ui/acceso.py`, `ui/widgets/inactividad.py` | 12 |
 
 ## Tabla de RF
 
@@ -45,15 +46,15 @@ Prioridad según la ERS (Alta / Media).
 
 | RF | Nombre | Prioridad | Bloque | Estado | Qué hay / qué falta |
 |---|---|---|---|---|---|
-| RF-01 | Acceso con contraseña local | Alta | G | pendiente | Solo la tabla `usuario_local`. Falta pantalla, hash, bloqueo tras 5 intentos y clave de recuperación. |
-| RF-02 | Perfil del contador | Media | G | pendiente | Solo la tabla. Falta pantalla y cambio de contraseña. |
-| RF-03 | Asistente de configuración inicial | Alta | G | pendiente | Hay un `TODO` en `app.py`. Reutiliza las pantallas del bloque A. |
+| RF-01 | Acceso con contraseña local | Alta | G | hecho | Pantalla de acceso con la marca: Enter entra, “Contraseña incorrecta. Intente nuevamente.”, 5 fallos bloquean 1 minuto con cuenta regresiva (sigue al reabrir). “¿Olvidó su contraseña?” (Alt+O) restablece con la clave de recuperación y entrega una clave nueva. Hash con scrypt, nunca texto plano (la ERS dice Argon2 o bcrypt; ver nota en el PR). Bloqueo por inactividad según Configuración (15 min) y Configuración › Bloquear ahora (Ctrl+L). |
+| RF-02 | Perfil del contador | Media | G | hecho | Empresa › Perfil del contador: nombre (obligatorio), correo y teléfono; cambiar contraseña con la actual y la nueva dos veces (“La contraseña actual no es correcta.”); nueva clave de recuperación (Ctrl+Shift+K). El nombre sale como “Elaboró” al final de los Word. |
+| RF-03 | Asistente de configuración inicial | Alta | G | hecho | Se abre mientras no haya contraseña o no se haya terminado: 1 contraseña y clave de recuperación (copiar o guardar en .txt), 2 empresa, 3 sucursales y turnos, 4 carpeta de respaldos (“No se puede escribir en la carpeta seleccionada. Elija otra.”), 5 abrir Importar y exportar (opcional). Si se cierra, continúa desde el último paso terminado. Todo con teclado (Enter, Alt+S, Alt+A, Ctrl+Enter). |
 | RF-04 | Datos de la empresa | Alta | A | hecho | Menú Empresa › Datos de la empresa: nombre, RFC validado (12 o 13), domicilio y logotipo (se guarda reducido en PNG). `FormularioEmpresa` queda listo para el asistente (RF-03). |
 | RF-05 | Gestión de sucursales | Alta | A | hecho | Catálogos › Sucursales: alta con turnos iniciales (Matutino, Vespertino), edición, clave única (100 = CD), activar/desactivar y eliminar solo sin operaciones. |
 | RF-06 | Gestión de turnos | Alta | A | hecho | Catálogos › Turnos: `repos/turnos.py`, alta en una o en todas las sucursales, renombrar, activar/desactivar, eliminar solo sin cortes. La lista sigue a la barra lateral. |
 | RF-07 | Gestión de cajeros / responsables | Alta | A | hecho | Catálogos › Cajeros: nombre y sucursal preferida (sin turno), búsqueda con autocompletado, editar, activar/desactivar, eliminar solo sin cortes. |
-| RF-08 | Menú principal y barra lateral de contexto | Alta | A | hecho | El menú abre Empresa, Catálogos, Cierre de ejercicio, Respaldos (Ctrl+B) y Configuración (Ctrl+,) con "Volver a los módulos"; la barra lateral se actualiza al cambiar sucursales. Falta Perfil del contador (bloque G). |
-| RF-09 | Cierre de ejercicio contable | Alta | H | hecho | Menú Cierre de ejercicio: se cierra hasta el fin de un mes (no futuro, posterior al último cierre) con vista previa por sucursal y faltantes por atender. Advierte, pide confirmación, hace el respaldo previo (si falla: “No se pudo crear el respaldo previo…”) y guarda los totales en `ejercicio_cierre`; los cortes quedan archivados. Sin datos: “No existen datos registrados…”. Mientras no exista la contraseña (RF-01) se confirma escribiendo CERRAR. |
+| RF-08 | Menú principal y barra lateral de contexto | Alta | A | hecho | El menú abre Empresa, Catálogos, Cierre de ejercicio, Respaldos (Ctrl+B) y Configuración (Ctrl+,) con "Volver a los módulos"; la barra lateral se actualiza al cambiar sucursales. |
+| RF-09 | Cierre de ejercicio contable | Alta | H | hecho | Menú Cierre de ejercicio: se cierra hasta el fin de un mes (no futuro, posterior al último cierre) con vista previa por sucursal y faltantes por atender. Advierte, pide confirmación, hace el respaldo previo (si falla: “No se pudo crear el respaldo previo…”) y guarda los totales en `ejercicio_cierre`; los cortes quedan archivados. Sin datos: “No existen datos registrados…”. Se confirma con la contraseña del contador (RF-01). |
 | RF-10 | Origen de operación | Alta | C | hecho | Pestaña Registro diario: sucursal de la barra lateral, turno activo y fecha (hoy por omisión, sin fechas futuras). Avisa al elegir un turno y fecha ya capturados y ofrece abrirlo. Un corte guardado se puede mover a otra fecha o turno con confirmación (Enter/S o Esc/N) y queda en la bitácora. Una fecha en o antes del último cierre se rechaza y el calendario no deja elegirla (RF-09). |
 | RF-11 | Desglose por método de pago | Alta | C | hecho | Efectivo, tarjeta, transferencia y Vale Dif con `CampoImporte`: se marca en rojo al escribir un importe inválido o negativo (el vale sí acepta negativos). |
 | RF-12 | Ventas totales y salidas adicionales | Alta | C | hecho | Venta total, salida adicional y concepto (obligatorio si la salida es mayor a $0; las salidas negativas del Excel se aceptan). |
@@ -80,7 +81,7 @@ Prioridad según la ERS (Alta / Media).
 | RF-33 | Migración desde los Excel actuales | Alta | B | hecho | Varios archivos a la vez, vista previa con filas válidas y con error, columnas no reconocidas con mapeo guardado (`mapeo_importacion`), omitir o reemplazar cortes existentes, todo en una transacción, resumen y filas con error a Excel. |
 | RF-34 | Respaldo y restauración local | Alta | H | hecho | Menú Respaldos: respaldar ahora a una carpeta o USB con contraseña opcional, historial, restaurar el seleccionado o un archivo (antes hace un respaldo de lo actual; archivo dañado o de otra aplicación: mensaje de la ERS y no se toca nada). Automático al cerrar el programa según la frecuencia (una vez al día por omisión), conserva los últimos 30. La barra de estado avisa tras 7 días sin respaldo manual. |
 | RF-35 | Configuración y variables del sistema | Media | H | hecho | Menú Configuración: umbral de faltantes (negativo: mensaje de la ERS), carpeta, frecuencia y número de respaldos, días para el aviso, plantilla del informe y minutos de inactividad. Ctrl+S valida y aplica de inmediato, Esc descarta; cada cambio queda en la bitácora. El formato de moneda queda fijo en pesos ($ 1,234.50) como pide la ERS. |
-| RF-36 | Atajos de teclado y pistas con Alt | Alta | todos | en curso | Atajos en Registro diario, Corte del mes, Faltantes, Concentrado anual, Estado de resultados, Reportes, Respaldos, Cierre y Configuración (tabla en `proceso-desarrollo.md`); menús y botones con letra subrayada (Alt+letra). Faltan las pistas por niveles al soltar Alt, F1 con la lista de atajos, Ctrl+Tab y Ctrl+1..9 para módulos. |
+| RF-36 | Atajos de teclado y pistas con Alt | Alta | todos | en curso | Atajos en Registro diario, Corte del mes, Faltantes, Concentrado anual, Estado de resultados, Reportes, Respaldos, Cierre, Configuración, Acceso, Asistente de primer uso y Perfil (tabla en `proceso-desarrollo.md`); menús y botones con letra subrayada (Alt+letra). Faltan las pistas por niveles al soltar Alt, F1 con la lista de atajos, Ctrl+Tab y Ctrl+1..9 para módulos. |
 
 ## Fuera de la ERS (pedido del cliente)
 

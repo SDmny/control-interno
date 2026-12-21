@@ -52,6 +52,11 @@ Cómo se trabaja en este repo. Es un proceso ligero, pero sigue los mismos pasos
   | Ctrl+O | Respaldos: abrir la carpeta del respaldo elegido |
   | Ctrl+Enter | Cierre de ejercicio: cerrar hasta el fin del mes elegido (Alt+← / Alt+→ cambian el mes) |
   | Ctrl+, | Configuración (Ctrl+S guarda y aplica, Esc descarta) |
+  | Ctrl+L | Bloquear el programa (pide la contraseña para seguir) |
+  | Enter / Alt+O / Esc | Acceso: entrar / ¿Olvidó su contraseña? / regresar del restablecimiento |
+  | Alt+S o Ctrl+Enter / Alt+A | Asistente de primer uso: siguiente / anterior (Enter pasa de campo en campo; Supr quita una sucursal nueva) |
+  | Ctrl+Shift+C / Ctrl+Shift+S | Clave de recuperación: copiar / guardar en archivo (Alt+Y = ya la guardé) |
+  | Ctrl+S / Esc / Ctrl+Shift+K | Perfil: guardar la tarjeta del cursor / descartar / nueva clave de recuperación |
   | Alt+letra subrayada | Menús (Alt+E Empresa, Alt+C Catálogos…), botones y filtros |
   | Ventanas de sí/no | Enter = botón marcado, S = sí, N = no, Esc = no |
 
