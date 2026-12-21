@@ -40,6 +40,13 @@ Cómo se trabaja en este repo. Es un proceso ligero, pero sigue los mismos pasos
   | Enter / F2 en el concentrado | Abrir el mes de la celda (o capturar el gasto en la vista de gastos) |
   | Ctrl+G | Estado de resultados: generar el documento |
   | Ctrl+R | Estado de resultados: restaurar las cifras calculadas |
+  | Ctrl+G | Reportes: generar el reporte elegido |
+  | Ctrl+S / Esc | Reportes: guardar o descartar los datos de llenado (Esc dentro de una celda solo cancela esa celda) |
+  | Enter en una celda de llenado | Guardar la celda y pasar a la siguiente (al final del renglón, al siguiente renglón) |
+  | Ctrl+N / Supr | Reportes: ir al renglón vacío del final / quitar los renglones seleccionados |
+  | Ctrl+Shift+C | Reportes: copiar los renglones del mes anterior a la pestaña actual |
+  | Ctrl+PgDn / Ctrl+PgUp | Reportes: pestaña de llenado siguiente o anterior |
+  | Ctrl+Shift+G / Ctrl+H | Reportes: panel de gráficas / documentos generados (Enter abre el documento) |
   | Alt+letra subrayada | Menús (Alt+E Empresa, Alt+C Catálogos…), botones y filtros |
   | Ventanas de sí/no | Enter = botón marcado, S = sí, N = no, Esc = no |
 

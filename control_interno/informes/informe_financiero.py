@@ -1,10 +1,13 @@
-"""Genera el Informe Financiero mensual en Word (RF-30).
+"""Genera el Informe Financiero mensual en Word (RF-30) y los reportes sueltos.
 
 Si hay plantilla (el .docx del cliente, ver configuracion 'plantilla_informe'),
-se usa su portada: se cambian el mes, el año y el nombre de la empresa,
-y las secciones se agregan después. Sin plantilla se hace una portada sencilla.
+el informe completo usa su portada: se cambian el mes, el año y el nombre de la empresa,
+y las secciones se agregan después. Sin plantilla, o en un reporte de una sola parte,
+se hace una portada sencilla.
+
+Si al periodo le faltan datos (RF-30, situación anormal) el documento lo dice al inicio y
+resalta en amarillo los meses o sucursales que faltan.
 """
-import io
 import re
 from pathlib import Path
 
@@ -19,7 +22,8 @@ from control_interno.repos import configuracion, datos_reporte, empresa, reporte
 from control_interno.servicios.dinero import formato_mxn
 from control_interno.servicios.resultados import porcentaje
 
-from .secciones import SECCIONES
+from . import graficas
+from .secciones import POR_CLAVE, SECCIONES, TIPOS_POR_CLAVE, TipoReporte
 
 MESES = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO",
          "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"]
@@ -27,6 +31,9 @@ MESES_CORTOS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "
 _PATRON_MES = re.compile(r"\b(" + "|".join(MESES) + r")\s+\d{4}", re.IGNORECASE)
 _PATRON_EMPRESA = re.compile(r"\bempresa\s+(\d{4})", re.IGNORECASE)
 _GRIS = "F2F2F2"
+_ENCABEZADO = "F3E6F0"   # ciruela claro, color de la marca
+_RESALTE = "FFF1C2"      # amarillo suave: dato faltante
+_ANCHO_GRAFICA = Pt(450)
 
 
 # --- utilidades de python-docx ---------------------------------------------
@@ -61,7 +68,10 @@ def _sombrear(celda, color: str) -> None:
     tc_pr.append(sombra)
 
 
-def _tabla(doc, encabezados: list[str], filas: list[list], total: list | None = None):
+def _tabla(doc, encabezados: list[str], filas: list[list], total: list | None = None,
+           resaltar_columnas: set[int] = frozenset(), resaltar_filas: set[int] = frozenset()):
+    """Tabla con encabezado sombreado y total en negritas. resaltar_* = índices en amarillo
+    (columnas de meses faltantes, filas de sucursales sin captura)."""
     tabla = doc.add_table(rows=1, cols=len(encabezados))
     if "Table Grid" in {st.name for st in doc.styles}:
         tabla.style = "Table Grid"
@@ -71,15 +81,18 @@ def _tabla(doc, encabezados: list[str], filas: list[list], total: list | None = 
         celda = tabla.rows[0].cells[i]
         celda.text = texto
         celda.paragraphs[0].runs[0].bold = True
-        _sombrear(celda, _GRIS)
-    for fila in filas + ([total] if total else []):
+        _sombrear(celda, _RESALTE if i in resaltar_columnas else _ENCABEZADO)
+    for r, fila in enumerate(filas + ([total] if total else [])):
         celdas = tabla.add_row().cells
         for i, valor in enumerate(fila):
             celdas[i].text = "" if valor is None else str(valor)
             if i > 0:
                 celdas[i].paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.RIGHT
+            if (i in resaltar_columnas or r in resaltar_filas) and r < len(filas):
+                _sombrear(celdas[i], _RESALTE)
     if total:
         for celda in tabla.rows[-1].cells:
+            _sombrear(celda, _GRIS)
             for run in celda.paragraphs[0].runs:
                 run.bold = True
     for fila in tabla.rows:
@@ -121,9 +134,13 @@ def _nota(doc, texto: str) -> None:
 
 
 # --- secciones -----------------------------------------------------------------
-def _estado_resultados(doc, con, anio, mes):
+def _estado_resultados(doc, con, anio, mes, faltan, grafica=True):
     filas, tot = [], {"ventas": 0, "costo": 0, "gastos": 0, "utilidad": 0}
-    for r in reportes.resultados_mes(con, anio, mes):
+    sin_captura = set()
+    datos = reportes.resultados_mes(con, anio, mes)
+    for i, r in enumerate(datos):
+        if r["ventas"] and r["utilidad"] is None:
+            sin_captura.add(i)
         pct = porcentaje(r["utilidad"], r["ventas"]) if r["utilidad"] is not None else None
         filas.append([r["sucursal"], _m(r["ventas"]), _m(r["costo"]), _m(r["gastos"]),
                       _m(r["utilidad"]), "" if pct is None else f"{pct:.2f} %"])
@@ -135,10 +152,30 @@ def _estado_resultados(doc, con, anio, mes):
     pct = porcentaje(tot["utilidad"], tot["ventas"])
     _tabla(doc, ["Sucursal", "Ventas", "Costo de mercancía", "Gastos de operación", "Utilidad neta", "%"],
            filas, ["Total", _m(tot["ventas"]), _m(tot["costo"]), _m(tot["gastos"]),
-                   _m(tot["utilidad"]), "" if pct is None else f"{pct:.2f} %"])
+                   _m(tot["utilidad"]), "" if pct is None else f"{pct:.2f} %"],
+           resaltar_filas=sin_captura)
+    if sin_captura:
+        _nota(doc, "Resaltado: sucursales sin costo de mercancía ni gastos de operación capturados.")
+    manuales = [r["sucursal"] for r in datos if r["ventas_manual"] or r["utilidad_manual"]]
+    if manuales:
+        _nota(doc, "Cifras capturadas manualmente (no calculadas por el programa): "
+                   + ", ".join(manuales) + ".")
+    if grafica:
+        _imagen(doc, graficas.ganancia_neta(reportes.utilidad_por_mes(con, anio, mes), anio))
 
 
-def _analiticos(doc, con, anio, mes):
+def _imagen(doc, figura) -> None:
+    doc.add_paragraph()
+    doc.add_picture(graficas.a_png(figura), width=_ANCHO_GRAFICA)
+
+
+def _columnas_faltantes(faltan: dict[int, list[str]], mes: int, motivo: str) -> set[int]:
+    """Meses (1 = enero, también el índice de su columna) a los que les falta `motivo`
+    ("sin ventas" o "sin costo y gastos"); cada tabla resalta solo lo que le toca."""
+    return {m for m, detalles in faltan.items() if 1 <= m <= mes and any(motivo in d for d in detalles)}
+
+
+def _analiticos(doc, con, anio, mes, faltan):
     filas, total = [], 0
     for v in reportes.ventas_mes(con, anio, mes):
         filas.append([v["sucursal"], v["turno"] or "", _m(v["ventas"])])
@@ -147,44 +184,19 @@ def _analiticos(doc, con, anio, mes):
         _nota(doc, "Sin ventas registradas en el periodo.")
         return
     _tabla(doc, ["Sucursal", "Turno", "Ventas del mes"], filas, ["Total", "", _m(total)])
+    _imagen(doc, graficas.ventas_turno(reportes.ventas_por_turno(con, anio, mes), anio, mes))
 
     # Acumulado del año por sucursal
-    acumulado: dict[str, list[int]] = {}
-    for m in range(1, mes + 1):
-        for v in reportes.ventas_mes(con, anio, m):
-            acumulado.setdefault(v["sucursal"], [0] * mes)[m - 1] += v["ventas"] or 0
+    acumulado = reportes.ventas_acumuladas(con, anio, mes)
     doc.add_paragraph()
     doc.add_paragraph(f"Ventas acumuladas {anio} (pesos)").runs[0].bold = True
     _tabla(doc, ["Sucursal"] + MESES_CORTOS[:mes] + ["Total"],
-           [[s] + [_p(x) for x in meses] + [_p(sum(meses))] for s, meses in sorted(acumulado.items())])
-    _grafica_ventas(doc, acumulado, anio)
+           [[s] + [_p(x) for x in meses] + [_p(sum(meses))] for s, meses in sorted(acumulado.items())],
+           resaltar_columnas=_columnas_faltantes(faltan, mes, "sin ventas"))
+    _imagen(doc, graficas.ventas_sucursal(acumulado, anio, mes))
 
 
-def _grafica_ventas(doc, acumulado: dict[str, list[int]], anio: int) -> None:
-    try:
-        import matplotlib
-        matplotlib.use("Agg")
-        import matplotlib.pyplot as plt
-    except ImportError:
-        return
-    nombres = sorted(acumulado)
-    valores = [sum(acumulado[n]) / 100 for n in nombres]
-    fig, ax = plt.subplots(figsize=(6.5, 3))
-    ax.bar(nombres, valores, color="#6B2A5F")
-    ax.set_title(f"Ventas totales {anio} por sucursal", fontsize=10)
-    ax.yaxis.set_major_formatter(matplotlib.ticker.StrMethodFormatter("${x:,.0f}"))
-    ax.spines[["top", "right"]].set_visible(False)
-    ax.tick_params(labelsize=8)
-    fig.tight_layout()
-    buffer = io.BytesIO()
-    fig.savefig(buffer, format="png", dpi=200)
-    plt.close(fig)
-    buffer.seek(0)
-    doc.add_paragraph()
-    doc.add_picture(buffer, width=Pt(450))
-
-
-def _gasto_global(doc, con, anio, mes):
+def _gasto_global(doc, con, anio, mes, faltan):
     por_mes = [0] * mes
     for g in reportes.gastos_anuales(con, anio, mes):
         por_mes[g["mes"] - 1] += g["gastos"]
@@ -192,10 +204,11 @@ def _gasto_global(doc, con, anio, mes):
         _nota(doc, "Sin gastos de operación capturados.")
         return
     _tabla(doc, ["Mes", "Gastos de operación"],
-           [[MESES_CORTOS[i], _m(x)] for i, x in enumerate(por_mes)], ["Total", _m(sum(por_mes))])
+           [[MESES_CORTOS[i], _m(x)] for i, x in enumerate(por_mes)], ["Total", _m(sum(por_mes))],
+           resaltar_filas={m - 1 for m in _columnas_faltantes(faltan, mes, "sin costo y gastos")})
 
 
-def _gasto_sucursal(doc, con, anio, mes):
+def _gasto_sucursal(doc, con, anio, mes, faltan):
     tabla: dict[str, list[int]] = {}
     for g in reportes.gastos_anuales(con, anio, mes):
         tabla.setdefault(g["sucursal"], [0] * mes)[g["mes"] - 1] += g["gastos"]
@@ -204,29 +217,34 @@ def _gasto_sucursal(doc, con, anio, mes):
         return
     _nota(doc, "Cifras en pesos.")
     _tabla(doc, ["Sucursal"] + MESES_CORTOS[:mes] + ["Total"],
-           [[s] + [_p(x) for x in v] + [_p(sum(v))] for s, v in sorted(tabla.items())])
+           [[s] + [_p(x) for x in v] + [_p(sum(v))] for s, v in sorted(tabla.items())],
+           resaltar_columnas=_columnas_faltantes(faltan, mes, "sin costo y gastos"))
 
 
 def _llenado(doc, con, periodo, clave):
+    """Tabla con los renglones del formulario (RF-31). Solo salen las columnas que tienen datos."""
     renglones = datos_reporte.listar(con, periodo, clave)
     if not renglones:
         _nota(doc, "Sin información capturada.")
         return
-    con_importe = any(r["importe"] is not None for r in renglones)
-    con_nota = any(r["nota"] for r in renglones)
-    encabezados = ["Concepto"] + (["Importe"] if con_importe else []) + (["Nota"] if con_nota else [])
-    filas = []
-    for r in renglones:
-        fila = [r["concepto"]]
-        if con_importe:
-            fila.append(_m(r["importe"]))
-        if con_nota:
-            fila.append(r["nota"] or "")
-        filas.append(fila)
+    col = POR_CLAVE[clave].columnas
+    usadas = [("concepto", col.concepto)]
+    for campo, titulo in (("fecha", col.fecha or "Fecha"), ("importe", col.importe or "Importe"),
+                          ("nota", col.nota or "Nota")):
+        if any(r[campo] not in (None, "") for r in renglones):
+            usadas.append((campo, titulo))
+    texto = {"concepto": lambda r: r["concepto"], "nota": lambda r: r["nota"] or "",
+             "fecha": lambda r: datos_reporte.fecha_a_texto(r["fecha"]), "importe": lambda r: _m(r["importe"])}
+    filas = [[texto[c](r) for c, _ in usadas] for r in renglones]
     total = None
-    if con_importe:
-        total = ["Total", _m(sum(r["importe"] or 0 for r in renglones))] + ([""] if con_nota else [])
-    _tabla(doc, encabezados, filas, total)
+    if any(c == "importe" for c, _ in usadas):
+        suma = _m(sum(r["importe"] or 0 for r in renglones))
+        total = ["Total"] + [suma if c == "importe" else "" for c, _ in usadas[1:]]
+    tabla = _tabla(doc, [t for _, t in usadas], filas, total)
+    for fila in tabla.rows:  # el texto (nota, detalle) va a la izquierda
+        for i, (c, _) in enumerate(usadas):
+            if c == "nota":
+                fila.cells[i].paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.LEFT
 
 
 _AUTOMATICAS = {
@@ -238,64 +256,86 @@ _AUTOMATICAS = {
 
 
 # --- documento ---------------------------------------------------------------
-def generar(con, anio: int, mes: int, salida: Path | str, plantilla: Path | str | None = None) -> Path:
+def _nombre_empresa(con) -> str:
     datos_empresa = empresa.obtener(con)
-    nombre = datos_empresa["nombre"] if datos_empresa else "Empresa"
+    return datos_empresa["nombre"] if datos_empresa else "Empresa"
+
+
+def _portada_sencilla(doc, nombre: str, anio: int, titulo: str, mes_texto: str, tamano: int = 24) -> None:
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    run = p.add_run(f"{nombre} {anio}\n{titulo}\n{mes_texto}")
+    run.bold = True
+    run.font.size = Pt(tamano)
+
+
+def _aviso_incompleto(doc, faltan: dict[int, list[str]]) -> None:
+    """Primera página después de la portada: qué falta, para que el lector lo sepa."""
+    p = doc.add_paragraph()
+    run = p.add_run("Información incompleta")
+    run.bold = True
+    run.font.size = Pt(12)
+    _nota(doc, "Los meses y sucursales de esta lista aparecen resaltados en amarillo en las tablas.")
+    for mes, detalles in faltan.items():
+        doc.add_paragraph(f"{MESES[mes - 1].capitalize()}: " + "; ".join(detalles) + ".",
+                          style="List Bullet" if "List Bullet" in {st.name for st in doc.styles} else None)
+
+
+def generar(con, anio: int, mes: int, salida: Path | str, plantilla: Path | str | None = None,
+            tipo: str | TipoReporte = "INFORME_FINANCIERO") -> Path:
+    """Arma el .docx del tipo pedido (ver secciones.TIPOS) y lo registra en reportes_generados."""
+    tipo = TIPOS_POR_CLAVE[tipo] if isinstance(tipo, str) else tipo
+    nombre = _nombre_empresa(con)
     plantilla = plantilla or configuracion.leer(con, "plantilla_informe") or None
     mes_texto = f"{MESES[mes - 1]} {anio}"
 
-    if plantilla and Path(plantilla).exists():
+    if tipo.completo and plantilla and Path(plantilla).exists():
         doc = Document(str(plantilla))
         for p in _parrafos_xml(doc):
             _reemplazar_en_parrafo(p, _PATRON_MES, mes_texto)
             _reemplazar_en_parrafo(p, _PATRON_EMPRESA, f"{nombre} {anio}")
-        doc.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
     else:
         doc = Document()
-        titulo = doc.add_paragraph()
-        titulo.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        run = titulo.add_run(f"{nombre} {anio}\nInforme Financiero\n{mes_texto}")
-        run.bold = True
-        run.font.size = Pt(24)
-        doc.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
+        titulo = "Informe Financiero" if tipo.completo else tipo.nombre
+        _portada_sencilla(doc, nombre, anio, titulo, mes_texto, 24 if tipo.completo else 18)
+    doc.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
+
+    faltan = reportes.meses_faltantes(con, anio, mes, tipo.secciones)
+    if faltan:
+        _aviso_incompleto(doc, faltan)
 
     periodo = f"{anio:04d}-{mes:02d}"
     grupo_actual = None
+    varios = len(tipo.secciones) > 1
     for s in SECCIONES:
-        if s.grupo and s.grupo != grupo_actual:
+        if s.clave not in tipo.secciones:
+            continue
+        if varios and s.grupo and s.grupo != grupo_actual:
             _titulo(doc, s.grupo, 1)
             grupo_actual = s.grupo
-        _titulo(doc, s.titulo, 1 if s.grupo is None else 2)
+        _titulo(doc, s.titulo, 1 if (s.grupo is None or not varios) else 2)
         if s.tipo == "auto":
-            _AUTOMATICAS[s.clave](doc, con, anio, mes)
+            _AUTOMATICAS[s.clave](doc, con, anio, mes, faltan)
         else:
             _llenado(doc, con, periodo, s.clave)
 
     salida = Path(salida)
     doc.save(str(salida))
-    with con:
-        con.execute("INSERT INTO reportes_generados (tipo, periodo, ruta_archivo) VALUES (?, ?, ?)",
-                    ("INFORME_FINANCIERO", periodo, str(salida)))
+    if tipo.clave == "ESTADO_RESULTADOS":
+        resultados.registrar_generado(con, anio, mes, str(salida))  # guarda también la foto (RF-28)
+    else:
+        with con:
+            con.execute("INSERT INTO reportes_generados (tipo, periodo, ruta_archivo) VALUES (?, ?, ?)",
+                        (tipo.clave, periodo, str(salida)))
     return salida
 
 
 def generar_estado_resultados(con, anio: int, mes: int, salida: Path | str) -> Path:
     """RF-28: solo el Estado de Resultados del mes, con el mismo formato del Informe Financiero."""
-    datos_empresa = empresa.obtener(con)
-    nombre = datos_empresa["nombre"] if datos_empresa else "Empresa"
     doc = Document()
-    titulo = doc.add_paragraph()
-    titulo.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = titulo.add_run(f"{nombre} {anio}\nEstado de Resultados\n{MESES[mes - 1]} {anio}")
-    run.bold = True
-    run.font.size = Pt(18)
+    _portada_sencilla(doc, _nombre_empresa(con), anio, "Estado de Resultados", f"{MESES[mes - 1]} {anio}", 18)
     _titulo(doc, "Estado de Resultados", 1)
-    _estado_resultados(doc, con, anio, mes)
-    manuales = [r["sucursal"] for r in reportes.resultados_mes(con, anio, mes)
-                if r["ventas_manual"] or r["utilidad_manual"]]
-    if manuales:
-        _nota(doc, "Cifras capturadas manualmente (no calculadas por el programa): "
-                   + ", ".join(manuales) + ".")
+    _estado_resultados(doc, con, anio, mes, {}, grafica=False)
     salida = Path(salida)
     doc.save(str(salida))
     resultados.registrar_generado(con, anio, mes, str(salida))

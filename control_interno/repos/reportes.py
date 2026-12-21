@@ -139,3 +139,105 @@ def gastos_anuales(con: sqlite3.Connection, anio: int, hasta_mes: int = 12) -> l
         WHERE g.anio = ? AND g.mes <= ?
         ORDER BY s.nombre, g.mes
         """, (anio, hasta_mes))]
+
+
+# --- RF-30: periodo incompleto, datos de gráficas e historial ------------------------
+MSG_INCOMPLETO = ("El periodo seleccionado contiene información incompleta. "
+                  "El reporte se generará resaltando los meses faltantes.")
+
+_USA_VENTAS_ANUALES = {"analiticos_ventas"}
+_USA_GASTOS_ANUALES = {"gasto_anual_global", "gasto_anual_sucursal"}
+
+
+def meses_faltantes(con: sqlite3.Connection, anio: int, mes: int,
+                    secciones: tuple[str, ...] | list[str]) -> dict[int, list[str]]:
+    """Qué falta para el reporte, por mes: {mes: ["Suc 2: sin ventas", ...]}.
+
+    Solo revisa lo que usan las secciones pedidas y las sucursales activas, y empieza en el
+    primer mes del año que tiene ventas (si el programa se empezó a usar a medio año, los
+    meses anteriores no cuentan como faltantes). Vacío = periodo completo.
+    """
+    secciones = set(secciones)
+    activas = {f[0]: f[1] for f in con.execute(
+        "SELECT id_sucursal, nombre FROM sucursal WHERE activa = 1 ORDER BY nombre COLLATE NOCASE")}
+    if not activas:
+        return {}
+    ventas = {m: {f["id_sucursal"] for f in ventas_mes(con, anio, m) if f["ventas"]}
+              for m in range(1, mes + 1)}
+    con_datos = [m for m, ids in ventas.items() if ids]
+    if not con_datos:
+        return {mes: ["sin ventas registradas"]} if secciones & ({"estado_resultados"} | _USA_VENTAS_ANUALES) else {}
+    primero = min(con_datos)
+    gastos = {}
+    for g in con.execute("SELECT mes, id_sucursal FROM resultado_mensual WHERE anio = ? AND mes <= ?",
+                         (anio, mes)):
+        gastos.setdefault(g[0], set()).add(g[1])
+
+    faltan: dict[int, list[str]] = {}
+
+    def agregar(m: int, texto: str) -> None:
+        if texto not in faltan.setdefault(m, []):
+            faltan[m].append(texto)
+
+    meses_anuales = range(primero, mes + 1)
+    if secciones & _USA_VENTAS_ANUALES:
+        for m in meses_anuales:
+            for id_suc, nombre in activas.items():
+                if id_suc not in ventas[m]:
+                    agregar(m, f"{nombre}: sin ventas")
+    if secciones & _USA_GASTOS_ANUALES:
+        for m in meses_anuales:
+            for id_suc, nombre in activas.items():
+                if id_suc in ventas[m] and id_suc not in gastos.get(m, set()):
+                    agregar(m, f"{nombre}: sin costo y gastos capturados")
+    if "estado_resultados" in secciones:
+        for r in resultados_mes(con, anio, mes):
+            if r["id_sucursal"] in activas and r["ventas"] and r["utilidad"] is None:
+                agregar(mes, f"{r['sucursal']}: sin costo y gastos capturados")
+        for id_suc, nombre in activas.items():
+            if id_suc not in ventas[mes]:
+                agregar(mes, f"{nombre}: sin ventas")
+    return {m: faltan[m] for m in sorted(faltan) if faltan[m]}
+
+
+def ventas_por_turno(con: sqlite3.Connection, anio: int, mes: int,
+                     id_sucursal: int | None = None) -> dict[str, dict[str, int]]:
+    """{sucursal: {turno: centavos}} del mes, para la gráfica por sucursal y turno."""
+    salida: dict[str, dict[str, int]] = {}
+    for f in ventas_mes(con, anio, mes):
+        if id_sucursal is not None and f["id_sucursal"] != id_sucursal:
+            continue
+        turno = f["turno"] or "Sin turno"
+        fila = salida.setdefault(f["sucursal"], {})
+        fila[turno] = fila.get(turno, 0) + (f["ventas"] or 0)
+    return salida
+
+
+def ventas_acumuladas(con: sqlite3.Connection, anio: int, hasta_mes: int,
+                      id_sucursal: int | None = None) -> dict[str, list[int]]:
+    """{sucursal: [ventas de enero .. hasta_mes]} (centavos)."""
+    acumulado: dict[str, list[int]] = {}
+    for m in range(1, hasta_mes + 1):
+        for v in ventas_mes(con, anio, m):
+            if id_sucursal is not None and v["id_sucursal"] != id_sucursal:
+                continue
+            acumulado.setdefault(v["sucursal"], [0] * hasta_mes)[m - 1] += v["ventas"] or 0
+    return acumulado
+
+
+def utilidad_por_mes(con: sqlite3.Connection, anio: int, hasta_mes: int,
+                     id_sucursal: int | None = None) -> list[int | None]:
+    """Ganancia neta de enero a hasta_mes (centavos). None = mes sin utilidad capturada."""
+    salida: list[int | None] = []
+    for m in range(1, hasta_mes + 1):
+        valores = [r["utilidad"] for r in resultados_mes(con, anio, m)
+                   if (id_sucursal is None or r["id_sucursal"] == id_sucursal) and r["utilidad"] is not None]
+        salida.append(sum(valores) if valores else None)
+    return salida
+
+
+def historial(con: sqlite3.Connection, limite: int = 500) -> list[sqlite3.Row]:
+    """Documentos generados, del más reciente al más antiguo."""
+    return con.execute(
+        "SELECT id, tipo, periodo, ruta_archivo, fecha FROM reportes_generados "
+        "ORDER BY fecha DESC, id DESC LIMIT ?", (limite,)).fetchall()
