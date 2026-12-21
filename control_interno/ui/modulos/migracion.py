@@ -2,7 +2,8 @@
 
 Arriba, importar: lista de archivos a la izquierda y vista previa del elegido a la derecha
 (filas válidas, filas con error, cortes que ya existen y columnas sin asignar).
-Abajo, exportar: cortes de un periodo con el formato del libro actual, o la plantilla vacía.
+Abajo, exportar: cortes de un periodo con el formato del libro actual, o la plantilla vacía;
+o los catálogos (sucursales, turnos y cajeros) con su propia plantilla.
 
 La lógica vive en importacion/proceso.py; aquí solo se muestra y se piden confirmaciones.
 Los métodos agregar(), importar(), exportar_errores(), exportar() y descargar_plantilla()
@@ -36,7 +37,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from control_interno.importacion import excel_cortes, proceso
+from control_interno.importacion import excel_catalogos, excel_cortes, proceso
 from control_interno.informes import exportar_excel
 from control_interno.repos import mapeos
 from control_interno.ui import tema
@@ -62,7 +63,7 @@ class Migracion(Pantalla):
     titulo = "Importar y exportar"
     requisitos = "RF-32 y RF-33"
     descripcion = ("Traiga sus libros de Excel actuales o una plantilla llena, y exporte los cortes "
-                   "con el mismo formato.")
+                   "con el mismo formato o los catálogos para corregirlos y volver a importarlos.")
 
     def construir(self) -> None:
         self.archivos: list[proceso.Archivo] = []
@@ -111,6 +112,7 @@ class Migracion(Pantalla):
         marco_det.setMinimumWidth(420)
         self.lbl_detalle = QLabel()
         self.lbl_detalle.setWordWrap(True)
+        self.lbl_detalle.setAlignment(Qt.AlignTop | Qt.AlignLeft)
         capa_det.addWidget(self.lbl_detalle)
         self.lbl_problema = etiqueta_error()
         capa_det.addWidget(self.lbl_problema)
@@ -138,6 +140,7 @@ class Migracion(Pantalla):
         fila_mapeo.addStretch()
         self.caja_mapeo.addLayout(fila_mapeo)
         capa_det.addLayout(self.caja_mapeo)
+        capa_det.addStretch()  # sin tabla visible, el texto queda arriba
         fila.addWidget(marco_det, 3)
         self.capa.addLayout(fila)
 
@@ -178,7 +181,9 @@ class Migracion(Pantalla):
         form.setHorizontalSpacing(12)
         hoy = date.today()
         self.cmb_tabla = QComboBox()
-        self.cmb_tabla.addItem("Cortes de caja (formato del libro actual)")
+        self.cmb_tabla.addItem("Cortes de caja (formato del libro actual)", proceso.CORTES)
+        self.cmb_tabla.addItem("Catálogos (sucursales, turnos y cajeros)", proceso.CATALOGOS)
+        self.cmb_tabla.currentIndexChanged.connect(lambda _: self._ajustar_exportar())
         form.addRow("Datos", self.cmb_tabla)
         periodo = QHBoxLayout()
         self.spn_anio = QSpinBox()
@@ -198,7 +203,9 @@ class Migracion(Pantalla):
         periodo.addWidget(QLabel("a"))
         periodo.addWidget(self.cmb_hasta)
         periodo.addStretch()
-        form.addRow("Periodo", periodo)
+        self.lbl_periodo = QLabel("Periodo")
+        form.addRow(self.lbl_periodo, periodo)
+        self._periodo = [self.lbl_periodo, self.spn_anio, self.cmb_desde, self.cmb_hasta]
         capa.addLayout(form)
         botones = QHBoxLayout()
         self.btn_exportar = QPushButton("Exportar…")
@@ -206,8 +213,6 @@ class Migracion(Pantalla):
         botones.addWidget(self.btn_exportar)
         self.btn_plantilla = QPushButton("Descargar plantilla vacía…")
         self.btn_plantilla.setProperty("secundario", True)
-        self.btn_plantilla.setToolTip("Un mes (el de «de») con sus sucursales y turnos, sin datos, "
-                                      "e instrucciones de llenado.")
         self.btn_plantilla.clicked.connect(self._elegir_salida_plantilla)
         botones.addWidget(self.btn_plantilla)
         botones.addStretch()
@@ -216,6 +221,25 @@ class Migracion(Pantalla):
         capa.addWidget(self.lbl_error_exportar)
         self.capa.addWidget(marco)
         self.capa.addStretch()
+        self._ajustar_exportar()
+
+    def exporta_catalogos(self) -> bool:
+        return self.cmb_tabla.currentData() == proceso.CATALOGOS
+
+    def _ajustar_exportar(self) -> None:
+        """Los catálogos no tienen periodo; cada tipo explica su plantilla."""
+        catalogos = self.exporta_catalogos()
+        for w in self._periodo:
+            w.setEnabled(not catalogos)
+        if catalogos:
+            self.btn_exportar.setToolTip("Sucursales, turnos y cajeros actuales, en la plantilla "
+                                         "de catálogos (se puede corregir y volver a importar).")
+            self.btn_plantilla.setToolTip("Hojas Sucursales, Turnos y Cajeros vacías, con listas "
+                                          "desplegables e instrucciones de llenado.")
+        else:
+            self.btn_exportar.setToolTip("Cortes del periodo con el formato del libro actual.")
+            self.btn_plantilla.setToolTip("Un mes (el de «de») con sus sucursales y turnos, sin "
+                                          "datos, e instrucciones de llenado.")
 
     # --- importar -------------------------------------------------------------
     def agregar(self, rutas: list[str | Path]) -> None:
@@ -302,6 +326,11 @@ class Migracion(Pantalla):
         return list(range(desde, hasta + 1))
 
     def exportar(self, ruta: str | Path) -> Path | None:
+        if self.exporta_catalogos():
+            self.lbl_error_exportar.hide()
+            salida = excel_catalogos.escribir(self.con, ruta, con_datos=True)
+            self.aviso.emit(f"Catálogos exportados a {salida.name}.")
+            return salida
         meses = self.meses_elegidos()
         if not meses:
             self.lbl_error_exportar.setText("El mes inicial no puede ser posterior al mes final.")
@@ -313,8 +342,11 @@ class Migracion(Pantalla):
         return salida
 
     def descargar_plantilla(self, ruta: str | Path) -> Path:
-        salida = exportar_excel.plantilla_cortes(
-            self.con, self.spn_anio.value(), self.cmb_desde.currentIndex() + 1, ruta)
+        if self.exporta_catalogos():
+            salida = excel_catalogos.escribir(self.con, ruta)
+        else:
+            salida = exportar_excel.plantilla_cortes(
+                self.con, self.spn_anio.value(), self.cmb_desde.currentIndex() + 1, ruta)
         self.aviso.emit(f"Plantilla guardada en {salida.name}.")
         return salida
 
@@ -336,14 +368,17 @@ class Migracion(Pantalla):
             self.exportar_errores(ruta)
 
     def _elegir_salida_exportar(self) -> None:
-        nombre = f"Cortes {self.spn_anio.value()}.xlsx"
+        nombre = ("Catálogos.xlsx" if self.exporta_catalogos()
+                  else f"Cortes {self.spn_anio.value()}.xlsx")
         ruta = self._guardar_como("Exportar cortes", nombre)
         if ruta:
             self.exportar(ruta)
 
     def _elegir_salida_plantilla(self) -> None:
         mes = exportar_excel.MESES[self.cmb_desde.currentIndex()]
-        ruta = self._guardar_como("Guardar plantilla", f"Plantilla cortes {mes} {self.spn_anio.value()}.xlsx")
+        nombre = ("Plantilla catálogos.xlsx" if self.exporta_catalogos()
+                  else f"Plantilla cortes {mes} {self.spn_anio.value()}.xlsx")
+        ruta = self._guardar_como("Guardar plantilla", nombre)
         if ruta:
             self.descargar_plantilla(ruta)
 
@@ -383,7 +418,8 @@ class Migracion(Pantalla):
         self.tabla_mapeo.setRowCount(0)
         if a is None:
             self.lbl_detalle.setText("Agregue uno o varios archivos .xlsx: el libro de cortes, el "
-                                     "concentrado de ventas anual o una plantilla de Control Interno.")
+                                     "concentrado de ventas anual o una plantilla de Control Interno "
+                                     "(cortes o catálogos).")
             self.lbl_problema.hide()
             self.tabla_errores.hide()
             self._mostrar_mapeo(False)
@@ -399,6 +435,11 @@ class Migracion(Pantalla):
                               f"{len(sucursales)} sucursales: {', '.join(sucursales)}.")
             if a.es_plantilla:
                 lineas.append("Plantilla oficial: si alguna fila tiene error se rechaza completa.")
+        elif a.catalogos and a.catalogos.conteos:
+            for hoja, c in a.catalogos.conteos.items():
+                lineas.append(f"{hoja}: {c.texto}.")
+            lineas.append("Plantilla oficial: si alguna fila tiene error se rechaza completa. "
+                          "Nada se borra; una celda vacía conserva el dato actual.")
         elif a.concentrado:
             anios = sorted({v.anio for v in a.concentrado.ventas})
             lineas.append(f"{len(a.concentrado.ventas)} ventas mensuales y "

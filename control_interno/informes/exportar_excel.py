@@ -134,7 +134,8 @@ def _hoja_instrucciones(libro) -> None:
     hoja["A1"].font = Font(bold=True, size=13)
     hoja["A2"] = "Versión de plantilla"
     hoja["B2"] = VERSION_PLANTILLA
-    hoja["A2"].font = Font(bold=True)
+    hoja["A3"], hoja["B3"] = "Tipo de plantilla", "Cortes"
+    hoja["A2"].font = hoja["A3"].font = Font(bold=True)
     for i, texto in enumerate(INSTRUCCIONES, start=4):
         hoja.cell(i, 1, f"{i - 3}. {texto}")
     hoja.column_dimensions["A"].width = 110

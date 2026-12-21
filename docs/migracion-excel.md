@@ -63,6 +63,7 @@ Cuentas por cobrar, cuentas por pagar, gastos detallados y sueldos **no están e
 - **Columnas no reconocidas:** se muestran y se les asigna un campo (o "No importar"). El mapeo se guarda en `mapeo_importacion` y se usa con los demás archivos.
 - **Cortes que ya existen** (misma sucursal, turno y fecha): se elige omitirlos o reemplazarlos; reemplazar pide confirmación.
 - Todo se guarda en una sola transacción: si algo falla, no se modifica ningún registro.
+- **Plantilla de catálogos** (`excel_catalogos.py`): hojas `Sucursales` (Clave, Nombre, Dirección, Activa), `Turnos` (Sucursal, Turno, Activo) y `Cajeros` (Nombre, Sucursal preferida, Activo); en `Instrucciones`, `Tipo de plantilla = Catálogos` y su versión. Cada registro se busca por nombre: si existe se actualiza y si no se da de alta; nada se borra y una celda vacía conserva el dato actual. Una fila con error rechaza el archivo completo. Se guarda antes que los cortes del mismo lote y deja un registro `IMPORTAR_CATALOGOS` en la bitácora.
 
 ## Reportes (bloque F)
 

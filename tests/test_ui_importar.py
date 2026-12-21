@@ -111,3 +111,45 @@ def test_exportar_y_plantilla(pantalla, con, tmp_path):
 
     plantilla = pantalla.descargar_plantilla(tmp_path / "p.xlsx")
     assert excel_cortes.leer(plantilla).es_plantilla
+
+
+def test_catalogos_plantilla_e_importacion(ventana, pantalla, con, tmp_path):
+    pantalla.cmb_tabla.setCurrentIndex(1)  # Catálogos
+    assert pantalla.exporta_catalogos()
+    assert not pantalla.spn_anio.isEnabled() and not pantalla.cmb_desde.isEnabled()
+
+    plantilla = pantalla.descargar_plantilla(tmp_path / "cat.xlsx")
+    libro = openpyxl.load_workbook(plantilla)
+    libro["Sucursales"].append(["5", "Suc 5", None, None])
+    libro["Turnos"].append(["Suc 5", "Matutino", None])
+    libro["Cajeros"].append(["Rosa", "Suc 5", None])
+    libro.save(plantilla)
+
+    pantalla.agregar([plantilla])
+    assert "Plantilla de catálogos · 3 válidas" in pantalla.lista.item(0).text()
+    assert "Sucursales: altas: 1, con cambios: 0, sin cambios: 0." in pantalla.lbl_detalle.text()
+    resumen = pantalla.importar()
+    assert resumen.catalogos["Cajeros"].nuevos == 1
+    assert "Turnos: altas: 1" in pantalla.lbl_resultado.text()
+    lateral = [ventana.barra_lateral.item(i).text() for i in range(ventana.barra_lateral.count())]
+    assert "Suc 5" in lateral
+    assert pantalla.lista.count() == 0  # sin errores, sale de la lista
+
+    exportado = pantalla.exportar(tmp_path / "todo.xlsx")
+    assert openpyxl.load_workbook(exportado)["Cajeros"]["A2"].value == "Rosa"
+
+    pantalla.cmb_tabla.setCurrentIndex(0)
+    assert pantalla.spn_anio.isEnabled()
+
+
+def test_catalogos_con_error_se_muestran_y_no_se_importan(pantalla, con, tmp_path):
+    pantalla.cmb_tabla.setCurrentIndex(1)
+    plantilla = pantalla.descargar_plantilla(tmp_path / "cat.xlsx")
+    libro = openpyxl.load_workbook(plantilla)
+    libro["Turnos"].append(["No existe", "Matutino", None])
+    libro.save(plantilla)
+    pantalla.agregar([plantilla])
+    assert "rechazado" in pantalla.lista.item(0).text()
+    assert pantalla.lbl_problema.isVisibleTo(pantalla)
+    assert pantalla.tabla_errores.item(0, 0).text() == "Turnos"
+    assert not pantalla.btn_importar.isEnabled()

@@ -21,7 +21,8 @@ from pathlib import Path
 
 import openpyxl
 
-from .comun import HOJA_INSTRUCCIONES, TURNOS, centavos, como_fecha, normalizar
+from .comun import (HOJA_INSTRUCCIONES, TURNOS, centavos, como_fecha, leer_instrucciones,
+                    normalizar)
 
 FILA_ENCABEZADOS = 3
 FILA_DATOS = 4
@@ -169,20 +170,12 @@ def detectar_bloques(fila_encabezados, mapeo: dict[str, str] | None = None,
     return bloques
 
 
-def _leer_instrucciones(hoja) -> str:
-    """La versión está junto a la etiqueta "Versión de plantilla"."""
-    for fila in hoja.iter_rows(min_row=1, max_row=10, max_col=2):
-        if normalizar(fila[0].value) == "version de plantilla":
-            return str(fila[1].value or "").strip()
-    return ""
-
-
 def leer(ruta: Path | str, mapeo: dict[str, str] | None = None) -> Resultado:
     libro = openpyxl.load_workbook(ruta, data_only=True, read_only=False)
     res = Resultado()
     for hoja in libro.worksheets:
         if hoja.title == HOJA_INSTRUCCIONES:
-            res.version_plantilla = _leer_instrucciones(hoja)
+            res.version_plantilla = leer_instrucciones(hoja).get("version de plantilla", "")
             continue
         bloques = detectar_bloques(hoja[FILA_ENCABEZADOS], mapeo, res.no_reconocidas)
         if not bloques:
