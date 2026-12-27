@@ -1,6 +1,6 @@
 # Arma y prueba el instalador de Windows. Desde la carpeta del repo:
 #   powershell -ExecutionPolicy Bypass -File instalador\compilar.ps1
-# Necesita Python 3.12 de 64 bits. No instala nada en el equipo: todo queda en build\ y dist\.
+# Necesita Python 3.12 o 3.13 de 64 bits. No instala nada en el equipo: todo queda en build\ y dist\.
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 Set-Location (Split-Path $PSScriptRoot -Parent)
@@ -10,12 +10,19 @@ function Revisar($paso) { if ($LASTEXITCODE -ne 0) { throw "Fallo: $paso (codigo
 Write-Host "1/5 Entorno de Python"
 $py = "build\venv\Scripts\python.exe"
 if (-not (Test-Path $py)) {
-    if (Get-Command py -ErrorAction SilentlyContinue) { py -3.12 -m venv build\venv }
-    else { python -m venv build\venv }
+    # Usa el 3.12 si esta; si no, el 3.13. El .exe lleva su propio Python: da igual cual compile.
+    $lanzador, $opciones = "python", @()
+    if (Get-Command py -ErrorAction SilentlyContinue) {
+        $instalados = (py --list | Out-String)
+        foreach ($v in "3.12", "3.13") {
+            if ($instalados -match [regex]::Escape($v)) { $lanzador, $opciones = "py", @("-$v"); break }
+        }
+    }
+    & $lanzador @opciones -m venv build\venv
     Revisar "crear el entorno"
 }
-& $py -c "import sys; sys.exit(0 if sys.version_info[:2] == (3, 12) and sys.maxsize > 2**32 else 1)"
-Revisar "se necesita Python 3.12 de 64 bits"
+& $py -c "import sys; sys.exit(0 if sys.version_info[:2] in ((3, 12), (3, 13)) and sys.maxsize > 2**32 else 1)"
+Revisar "se necesita Python 3.12 o 3.13 de 64 bits"
 & $py -m pip install --quiet --disable-pip-version-check -r requirements-dev.txt
 Revisar "instalar dependencias"
 $version = & $py -c "import control_interno; print(control_interno.__version__)"
