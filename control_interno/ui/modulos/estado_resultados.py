@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QTableWidget,
     QTableWidgetItem,
@@ -78,7 +79,15 @@ class EstadoResultados(Pantalla):
         self.contenido = Divisor(self.con, "resultados")
         self.contenido.addWidget(self._crear_lista())
         self.marco_form = self._crear_formulario()
-        self.contenido.addWidget(self.marco_form)
+        # El formulario se desplaza en ventanas bajas (1366 × 768) en vez de agrandarlas.
+        self.area_form = QScrollArea()
+        self.area_form.setWidgetResizable(True)
+        self.area_form.setFrameShape(QFrame.NoFrame)
+        self.area_form.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.area_form.setFocusPolicy(Qt.NoFocus)
+        self.area_form.setMinimumWidth(336)
+        self.area_form.setWidget(self.marco_form)
+        self.contenido.addWidget(self.area_form)
         self.contenido.setStretchFactor(0, 3)
         self.contenido.setStretchFactor(1, 2)
         self.contenido.recuperar()
@@ -550,10 +559,12 @@ class EstadoResultados(Pantalla):
         self.vista_tabla = tabla
         self._pintar_boton_vista()
         if tabla:
-            self.dialogo.layout().addWidget(self.marco_form)
+            self.dialogo.layout().addWidget(self.area_form.takeWidget())
+            self.area_form.hide()
         else:
             self.dialogo.reject()
-            self.contenido.insertWidget(1, self.marco_form)
+            self.area_form.setWidget(self.marco_form)
+            self.area_form.show()
             self.contenido.recuperar()
         self.marco_form.show()
         self._columnas_visibles()

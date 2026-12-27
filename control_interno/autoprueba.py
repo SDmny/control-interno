@@ -38,6 +38,7 @@ def correr(argv: list[str]) -> int:
 
 
 def _pasos(carpeta: Path) -> tuple[list[str], bool]:
+    from PySide6.QtGui import QFontDatabase
     from PySide6.QtWidgets import QApplication
 
     from control_interno import __version__
@@ -84,10 +85,12 @@ def _pasos(carpeta: Path) -> tuple[list[str], bool]:
         minimo = ventana.minimumSizeHint()
         ventana.hide()
         ventana.deleteLater()
-        if minimo.width() > ANCHO_UTIL or minimo.height() > ALTO_UTIL:
+        # El modo sin pantalla de Qt no trae fuentes en Windows y sus medidas no sirven.
+        hay_fuentes = bool(QFontDatabase.families())
+        if hay_fuentes and (minimo.width() > ANCHO_UTIL or minimo.height() > ALTO_UTIL):
             raise RuntimeError(f"la ventana pide {minimo.width()} × {minimo.height()} y no cabe en 1366 × 768")
         return (f"{ventana.pestanas.count()} módulos, Qt «{app.platformName()}», "
-                f"mínimo {minimo.width()} × {minimo.height()}")
+                + (f"mínimo {minimo.width()} × {minimo.height()}" if hay_fuentes else "sin fuentes"))
 
     def word():
         ruta = carpeta / "informe.docx"
