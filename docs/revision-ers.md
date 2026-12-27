@@ -38,4 +38,5 @@ equipo con el hardware mínimo de la ERS (doble núcleo a 2.0 GHz, 4 GB).
 | Ventana en 1366 × 768 | Reportes y Estado de resultados la hacían más alta que el espacio disponible; corregido y ahora lo revisa la autoprueba |
 | Tasa de fallas (1 menor cada 500 horas) | No se puede comprobar hasta que el cliente lo use |
 | Licencia LGPLv3 de Qt | Cumple: Qt va como bibliotecas aparte y se incluye `LICENCIAS.txt` |
-| Instalador `.exe` sin instalar Python | Preparado en `instalador/`; ver el README |
+| Instalador `.exe` sin instalar Python | Probado el 27/12/2026 en Windows 11 (instalar, autoprueba, desinstalar): 55 MB, ocupa 193 MB. Falta un equipo sin Python y Windows 10 |
+| Arranque en menos de 5 s | Por comprobar. En Windows 11 la autoprueba completa, que hace más que abrir el programa, tardó 9.3 s la primera vez y 5.1 s la segunda |
