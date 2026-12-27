@@ -72,6 +72,13 @@ def aplicar(app: QApplication) -> None:
     app.setStyleSheet(hoja_estilos())
 
 
+def icono_app() -> QIcon:
+    """Ícono del programa (lo genera instalador/crear_icono.py)."""
+    pix = QPixmap()
+    pix.loadFromData(resources.files("control_interno.ui").joinpath("icono.png").read_bytes())
+    return QIcon(pix)
+
+
 def icono_vista(tabla: bool) -> QIcon:
     """Ícono del botón de vista. tabla=True: cuadrícula (tabla completa);
     False: lista con panel a la derecha (formulario al lado)."""

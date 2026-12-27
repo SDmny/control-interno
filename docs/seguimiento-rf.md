@@ -11,7 +11,7 @@ La ERS no tiene historias de usuario (HU); el seguimiento va por RF.
 - **en curso**: ya hay lógica (repos, servicios, importación o informes) con pruebas, pero falta la pantalla o una parte del RF.
 - **hecho**: el contador lo puede usar desde el programa y tiene pruebas.
 
-Revisado el 21/12/2026 con RF-36 completo (pistas con Alt, F1, Ctrl+1..7, Ctrl+Tab), 383 pruebas pasando.
+Revisado el 27/12/2026: todos los RF hechos. Revisión contra la ERS, con los no funcionales, en [revision-ers.md](revision-ers.md).
 
 ## Lo que ya está (base)
 
@@ -40,6 +40,7 @@ Revisado el 21/12/2026 con RF-36 completo (pistas con Alt, F1, Ctrl+1..7, Ctrl+T
 | Contraseñas con scrypt, bloqueo por intentos guardado en la base y clave de recuperación; ventana para escribir una contraseña | `servicios/contrasenas.py`, `servicios/acceso.py`, `ui/widgets/dialogo_contrasena.py` | 11, 12 |
 | Abrir un corte en Registro diario desde otra pantalla (señal `abrir_corte`) y eliminar cortes con confirmación | `ui/modulos/base.py`, `repos/cortes.eliminar()` | 8 |
 | Arranque: asistente de primer uso o pantalla de acceso antes de la ventana principal; bloqueo por inactividad | `app.py`, `ui/asistente.py`, `ui/acceso.py`, `ui/widgets/inactividad.py` | 12 |
+| Instalador de Windows (PyInstaller + Inno Setup), autoprueba del programa empaquetado, ícono y aviso de errores imprevistos con `errores.log` | `instalador/`, `autoprueba.py`, `ui/errores.py` | 15 |
 
 ## Tabla de RF
 
@@ -67,7 +68,7 @@ Prioridad según la ERS (Alta / Media).
 | RF-18 | Columnas del corte del mes | Alta | D | hecho | Fecha, Sucursal / Turno, Cajero, Efectivo, Tarjeta, Transferencia, Vale Dif, Venta total, Salida adicional y Diferencia (con color); nulos como $ 0.00. Exportar la vista a Excel (Ctrl+E). |
 | RF-19 | Tickets de faltantes automáticos | Media | C | hecho | Al guardar, si |diferencia| ≥ umbral se crea la incidencia Por atender en la misma transacción (`repos/cortes.py`). Al editar se ajusta el importe o se quita si ya cuadra y no se había atendido. |
 | RF-20 | Concentrado de ventas totales por mes | Alta | E | hecho | Pestaña Concentrado anual › Ventas totales (`repos/concentrado.py`): enero a diciembre con total anual y fila de totales; en Vista general una fila por sucursal, en una sucursal su desglose por turno. Año sin operaciones: 12 meses en $0.00. Usa los cortes y, donde no hay, el histórico migrado. |
-| RF-21 | Concentrado de ventas netas por mes | Alta | E | hecho | Ver › Ventas netas y Ventas netas (%). Venta neta = ventas − costo de mercancía − gastos de operación (supuesto, ver nota en el PR); sin captura se muestra “—”. Porcentaje: en Sucursal sobre sus ventas; en Empresa, lo que aporta cada sucursal al neto. Divisor en cero: 0.00 %. |
+| RF-21 | Concentrado de ventas netas por mes | Alta | E | hecho | Ver › Ventas netas y Ventas netas (%). Venta neta = ventas − costo de mercancía − gastos de operación (confirmado el 27/12/2026); sin captura se muestra “—”. Porcentaje: en Sucursal sobre sus ventas; en Empresa, lo que aporta cada sucursal al neto. Divisor en cero: 0.00 %. |
 | RF-22 | Captura y confirmación de gastos mensuales | Alta | E | hecho | Ver › Gastos de operación: doble clic (o Enter) en la celda captura el gasto; un mes anterior pide “Está modificando los gastos de un mes anterior. ¿Confirma esta acción?”, cancelar deja la celda igual, y queda en la bitácora. Las ventas netas se recalculan solas. |
 | RF-23 | Totales y edición con advertencia en concentrado | Alta | E | hecho | Columna de total anual y fila de totales por mes; las celdas calculadas no se editan. Doble clic en un mes abre su Corte del mes y, si es anterior, advierte antes; un mes ya archivado muestra “Este mes pertenece a un ejercicio cerrado…”. Ya usa el cierre real (RF-09); gastos, estado de resultados y datos de reportes de un mes cerrado no se modifican. |
 | RF-24 | Faltantes y sobrantes por día | Alta | D | hecho | Pestaña Faltantes de caja (`repos/faltantes.py`): fecha, sucursal, turno, cajero, importe con signo y color, tipo; filtros de fechas, quincenas, estado, tipo y sucursal; totales de faltantes, sobrantes y neto; exportar a Excel. |

@@ -8,7 +8,7 @@ from control_interno.config import ruta_bd
 from control_interno.db import abrir_bd, hay_migraciones_pendientes, migrar, version_esquema
 from control_interno.repos import cajeros, empresa, sucursales, turnos
 from control_interno.servicios import acceso, contrasenas, primer_uso, respaldos
-from control_interno.ui import tema
+from control_interno.ui import errores, tema
 from control_interno.ui.acceso import DialogoAcceso
 from control_interno.ui.asistente import AsistenteInicial
 from control_interno.ui.ventana_principal import VentanaPrincipal
@@ -58,10 +58,16 @@ def respaldo_previo_a_migrar(con) -> None:
 
 def ejecutar(argv: list[str] | None = None) -> int:
     argv = sys.argv if argv is None else argv
+    if "--autoprueba" in argv:
+        from control_interno.autoprueba import correr
+
+        return correr(argv)
     app = QApplication(argv)
     app.setApplicationName(NOMBRE_APP)
     app.setApplicationVersion(__version__)
+    app.setWindowIcon(tema.icono_app())
     tema.aplicar(app)
+    errores.instalar()
 
     con = abrir_bd(ruta_bd())
     respaldo_previo_a_migrar(con)
