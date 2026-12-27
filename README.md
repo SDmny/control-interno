@@ -35,7 +35,7 @@ pytest
 
 ## Armar el instalador de Windows
 
-En Windows 10/11 de 64 bits con Python 3.12:
+En Windows 10/11 de 64 bits con Python 3.12 o 3.13:
 
 ```bat
 powershell -ExecutionPolicy Bypass -File instalador\compilar.ps1
