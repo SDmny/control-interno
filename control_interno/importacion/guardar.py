@@ -1,9 +1,12 @@
 """Pasa lo leído de los Excel a la base, en una sola transacción por archivo."""
 import json
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from . import excel_concentrado, excel_cortes
+
+PASO_AVANCE = 200
 
 
 def _id_sucursal(con: sqlite3.Connection, nombre: str, clave: str | None = None) -> int:
@@ -54,15 +57,19 @@ def existe_corte(con: sqlite3.Connection, sucursal: str, turno: str, fecha: str)
 
 
 def insertar_cortes(con: sqlite3.Connection, cortes: list[excel_cortes.CorteLeido], archivo: str = "",
-                    reemplazar: bool = True, origen: str = "MIGRACION") -> Conteo:
+                    reemplazar: bool = True, origen: str = "MIGRACION",
+                    avance: Callable[[int], None] | None = None) -> Conteo:
     """Inserta los cortes SIN confirmar la transacción (la abre y cierra quien llama).
 
     Si un corte ya existe (misma sucursal, turno y fecha): se reemplaza o se omite.
     No genera faltantes: los cortes históricos ya se revisaron en su momento.
+    avance(n) se llama cada PASO_AVANCE cortes con los que van, para la barra de progreso.
     """
     _exigir_empresa(con)
     conteo = Conteo()
-    for c in cortes:
+    for i, c in enumerate(cortes):
+        if avance and i % PASO_AVANCE == 0:
+            avance(i)
         id_suc = _id_sucursal(con, c.sucursal, c.clave)
         id_tur = _id_turno(con, id_suc, c.turno)
         existe = con.execute(

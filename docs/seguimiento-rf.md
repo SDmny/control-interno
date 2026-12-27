@@ -11,7 +11,7 @@ La ERS no tiene historias de usuario (HU); el seguimiento va por RF.
 - **en curso**: ya hay lógica (repos, servicios, importación o informes) con pruebas, pero falta la pantalla o una parte del RF.
 - **hecho**: el contador lo puede usar desde el programa y tiene pruebas.
 
-Revisado el 21/12/2026 con RF-36 completo (pistas con Alt, F1, Ctrl+1..7, Ctrl+Tab), 383 pruebas pasando.
+Revisado el 27/12/2026: todos los RF hechos. Revisión contra la ERS, con los no funcionales, en [revision-ers.md](revision-ers.md).
 
 ## Lo que ya está (base)
 
@@ -40,6 +40,7 @@ Revisado el 21/12/2026 con RF-36 completo (pistas con Alt, F1, Ctrl+1..7, Ctrl+T
 | Contraseñas con scrypt, bloqueo por intentos guardado en la base y clave de recuperación; ventana para escribir una contraseña | `servicios/contrasenas.py`, `servicios/acceso.py`, `ui/widgets/dialogo_contrasena.py` | 11, 12 |
 | Abrir un corte en Registro diario desde otra pantalla (señal `abrir_corte`) y eliminar cortes con confirmación | `ui/modulos/base.py`, `repos/cortes.eliminar()` | 8 |
 | Arranque: asistente de primer uso o pantalla de acceso antes de la ventana principal; bloqueo por inactividad | `app.py`, `ui/asistente.py`, `ui/acceso.py`, `ui/widgets/inactividad.py` | 12 |
+| Instalador de Windows (PyInstaller + Inno Setup), autoprueba del programa empaquetado, ícono y aviso de errores imprevistos con `errores.log` | `instalador/`, `autoprueba.py`, `ui/errores.py` | 15 |
 
 ## Tabla de RF
 

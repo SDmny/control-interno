@@ -1,0 +1,15 @@
+Control Interno usa estas bibliotecas de terceros:
+
+- Qt 6 y PySide6: GNU LGPL versión 3. Se incluyen sin cambios y como archivos separados
+  (carpeta _internal\PySide6), por lo que pueden reemplazarse por otra versión compatible.
+  Código fuente: https://code.qt.io/cgit/pyside/pyside-setup.git/ y https://download.qt.io/
+  Texto de la licencia: https://www.gnu.org/licenses/lgpl-3.0.html
+- Python: licencia PSF. https://docs.python.org/3/license.html
+- SQLite: dominio público. https://www.sqlite.org/copyright.html
+- openpyxl y python-docx: licencia MIT.
+- lxml: licencia BSD.
+- matplotlib: licencia de Matplotlib (basada en PSF). https://matplotlib.org/stable/project/license.html
+- NumPy: licencia BSD.
+- cryptography: licencia Apache 2.0 o BSD.
+- PyInstaller (arranque del programa): GPL con excepción que permite distribuir el programa.
+- Inno Setup (instalador): https://jrsoftware.org/files/is/license.txt

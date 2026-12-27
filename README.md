@@ -33,16 +33,23 @@ Para usar otra carpeta (por ejemplo, una base de pruebas): `set CONTROL_INTERNO_
 pytest
 ```
 
-## Armar el .exe
+## Armar el instalador de Windows
+
+En Windows 10/11 de 64 bits con Python 3.12:
 
 ```bat
-pyinstaller --noconfirm --windowed --name "ControlInterno" ^
-  --add-data "control_interno\ui\estilos.qss;control_interno\ui" ^
-  --add-data "control_interno\db\migraciones;control_interno\db\migraciones" ^
-  main.py
+powershell -ExecutionPolicy Bypass -File instalador\compilar.ps1
 ```
 
-Queda en `dist\ControlInterno\`.
+Deja en `dist\` el archivo `ControlInterno-Instalador-<versión>.exe`. El script crea su propio entorno en `build\venv`,
+empaqueta con PyInstaller (`instalador/ControlInterno.spec`), corre la autoprueba del programa empaquetado, descarga una
+copia portátil de Inno Setup y arma el instalador (`instalador/ControlInterno.iss`). No instala nada en el equipo.
+
+- Se instala para el usuario actual, sin pedir permisos de administrador.
+- Al actualizar o desinstalar, la base y los respaldos de `%APPDATA%\ControlInterno` no se tocan.
+- La versión sale de `control_interno/__init__.py`; súbela antes de entregar un instalador nuevo.
+- `ControlInterno.exe --autoprueba resultado.txt` revisa una copia instalada con una base temporal.
+- Un archivo nuevo que no sea `.py` se agrega también al `.spec` (una prueba lo exige).
 
 ## Estructura
 
@@ -51,6 +58,7 @@ main.py                     arranque
 control_interno/
   app.py                    abre la base, migra, aplica el tema y muestra la ventana
   config.py                 rutas (AppData)
+  autoprueba.py             revisión del programa ya empaquetado (--autoprueba)
   db/
     conexion.py             conexión SQLite con PRAGMAs
     esquema.py              aplica migraciones en orden
@@ -67,6 +75,7 @@ control_interno/
       base.py               Pantalla base y tarjetas (seccion)
       catalogo.py           patrón lista + formulario (sucursales, turnos, cajeros)
     widgets/                piezas reutilizables (selector de cajero, combo de sucursales)
+instalador/                 PyInstaller, Inno Setup, ícono y script para armar el .exe
 tests/                      pytest
 ```
 

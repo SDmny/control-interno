@@ -4,7 +4,7 @@ from datetime import datetime
 import openpyxl
 import pytest
 
-from control_interno.importacion import excel_cortes
+from control_interno.importacion import excel_cortes, proceso
 from control_interno.repos import empresa, sucursales, turnos
 from control_interno.ui.modulos.migracion import Migracion
 from control_interno.ui.ventana_principal import VentanaPrincipal
@@ -153,3 +153,14 @@ def test_catalogos_con_error_se_muestran_y_no_se_importan(pantalla, con, tmp_pat
     assert pantalla.lbl_problema.isVisibleTo(pantalla)
     assert pantalla.tabla_errores.item(0, 0).text() == "Turnos"
     assert not pantalla.btn_importar.isEnabled()
+
+
+def test_importar_informa_el_avance(con, tmp_path):
+    """ERS 3.3.1: la migración muestra una barra de progreso con lo que lleva importado."""
+    empresa.guardar(con, "Farmacia")
+    rutas = [_libro(tmp_path, [[datetime(2026, 8, d), 1000, 1000] for d in range(1, 4)], nombre=n)
+             for n in ("a.xlsx", "b.xlsx")]
+    avances = []
+    proceso.importar(con, [proceso.analizar(con, r) for r in rutas], True,
+                     lambda hechos, total: avances.append((hechos, total)))
+    assert avances == [(0, 6), (3, 6), (3, 6), (6, 6)]

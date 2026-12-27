@@ -14,6 +14,7 @@ Dos reglas, según la ERS:
   * Libros actuales del contador (RF-33): se importan las filas válidas y las que tienen error se
     listan para corregirlas.
 """
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -195,9 +196,20 @@ def _quitar_meses_cerrados(con, res: excel_concentrado.Resultado) -> None:
                           "cerrado.")
 
 
-def importar(con, archivos: list[Archivo], reemplazar: bool) -> Resumen:
-    """Guarda todos los archivos aceptados en una sola transacción (BEGIN…COMMIT/ROLLBACK)."""
+def importar(con, archivos: list[Archivo], reemplazar: bool,
+             progreso: Callable[[int, int], None] | None = None) -> Resumen:
+    """Guarda todos los archivos aceptados en una sola transacción (BEGIN…COMMIT/ROLLBACK).
+
+    progreso(hechos, total) recibe cuántos registros van, para la barra de progreso.
+    """
     resumen = Resumen()
+    por_guardar = sum(a.validos for a in archivos if not a.rechazado)
+    hechos = 0
+
+    def avance(n: int) -> None:
+        if progreso:
+            progreso(hechos + n, por_guardar)
+
     # Los catálogos van primero: los cortes de los demás archivos pueden usar sus sucursales.
     archivos = sorted(archivos, key=lambda a: a.tipo != CATALOGOS)
     with con:
@@ -214,7 +226,8 @@ def importar(con, archivos: list[Archivo], reemplazar: bool) -> Resumen:
                     total.iguales += c.iguales
             elif a.cortes:
                 origen = "IMPORTACION" if a.es_plantilla else "MIGRACION"
-                conteo = guardar.insertar_cortes(con, a.cortes.cortes, a.nombre, reemplazar, origen)
+                conteo = guardar.insertar_cortes(con, a.cortes.cortes, a.nombre, reemplazar, origen,
+                                                 avance)
                 resumen.nuevos += conteo.nuevos
                 resumen.reemplazados += conteo.reemplazados
                 resumen.omitidos += conteo.omitidos
@@ -222,6 +235,8 @@ def importar(con, archivos: list[Archivo], reemplazar: bool) -> Resumen:
             elif a.concentrado:
                 ventas, utilidades = guardar.insertar_concentrado(con, a.concentrado, a.nombre)
                 resumen.mensuales += ventas + utilidades
+            hechos += a.validos
+            avance(0)
     return resumen
 
 

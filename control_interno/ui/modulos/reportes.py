@@ -649,7 +649,7 @@ class Reportes(Pantalla):
             self.lienzo.setParent(None)  # que desaparezca ya, sin esperar al ciclo de eventos
             self.lienzo.deleteLater()
         self.lienzo = self._Lienzo(self.figura)
-        self.lienzo.setMinimumHeight(240)
+        self.lienzo.setMinimumHeight(170)  # cabe en 1366 × 768
         self.capa_lienzo.addWidget(self.lienzo)
 
     def _guardar_imagen(self) -> None:

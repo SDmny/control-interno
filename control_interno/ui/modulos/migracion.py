@@ -9,6 +9,7 @@ La lógica vive en importacion/proceso.py; aquí solo se muestra y se piden conf
 Los métodos agregar(), importar(), exportar_errores(), exportar() y descargar_plantilla()
 reciben las rutas ya elegidas para poder probarlos sin diálogos.
 """
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 
@@ -27,6 +28,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QListWidget,
     QListWidgetItem,
+    QProgressDialog,
     QPushButton,
     QRadioButton,
     QScrollArea,
@@ -37,6 +39,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from control_interno import NOMBRE_APP
 from control_interno.importacion import excel_catalogos, excel_cortes, proceso
 from control_interno.informes import exportar_excel
 from control_interno.repos import mapeos
@@ -245,9 +248,10 @@ class Migracion(Pantalla):
     def agregar(self, rutas: list[str | Path]) -> None:
         mapeo = mapeos.obtener(self.con)
         ya = {a.ruta for a in self.archivos}
-        for ruta in rutas:
-            ruta = Path(ruta)
-            if ruta not in ya:
+        nuevas = [r for r in dict.fromkeys(map(Path, rutas)) if r not in ya]
+        with self._progreso("Leyendo los archivos…") as avanzar:
+            for i, ruta in enumerate(nuevas):
+                avanzar(i, len(nuevas))
                 self.archivos.append(proceso.analizar(self.con, ruta, mapeo))
         self.lbl_resultado.clear()
         self._mostrar_error("")
@@ -295,7 +299,8 @@ class Migracion(Pantalla):
                 f"Cortes que se reemplazarán con los del archivo: {existentes}. ¿Continuar?"):
             return None
         try:
-            resumen = proceso.importar(self.con, self.archivos, reemplazar)
+            with self._progreso("Importando los registros…") as avanzar:
+                resumen = proceso.importar(self.con, self.archivos, reemplazar, avanzar)
         except ValueError as e:  # ej. falta registrar la empresa
             self._mostrar_error(f"{e} No se modificó ningún registro.")
             return None
@@ -349,6 +354,26 @@ class Migracion(Pantalla):
                 self.con, self.spn_anio.value(), self.cmb_desde.currentIndex() + 1, ruta)
         self.aviso.emit(f"Plantilla guardada en {salida.name}.")
         return salida
+
+    @contextmanager
+    def _progreso(self, texto: str):
+        """Barra de progreso (ERS 3.3.1); solo aparece si el trabajo tarda más de medio segundo.
+        Entrega la función avanzar(hechos, total)."""
+        barra = QProgressDialog(texto, "", 0, 0, self)
+        barra.setWindowTitle(NOMBRE_APP)
+        barra.setCancelButton(None)  # la importación es una sola transacción: se hace completa
+        barra.setWindowModality(Qt.WindowModal)
+        barra.setMinimumDuration(500)
+
+        def avanzar(hechos: int, total: int) -> None:
+            barra.setMaximum(max(total, 1))
+            barra.setValue(hechos)
+
+        try:
+            yield avanzar
+        finally:
+            barra.close()
+            barra.deleteLater()
 
     # --- diálogos ---------------------------------------------------------------
     def _elegir_archivos(self) -> None:
