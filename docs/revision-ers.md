@@ -10,7 +10,6 @@ tiempos se midieron. No sustituye la prueba manual con el cliente.
 
 | Qué | ERS | Programa | Propuesta |
 |---|---|---|---|
-| Venta neta (RF-21) | Ventas totales − gastos mensuales | Ventas − costo de mercancía − gastos, como la utilidad del Informe Financiero | Confirmar con el cliente. Si se queda como está, corregir la fórmula en la ERS. |
 | Cifrado de la base (3.3.2) | SQLCipher “opcional y configurable” | No existe la opción. Los respaldos sí se pueden cifrar. La base queda legible para quien use la cuenta de Windows | Quitarlo de esta versión o pedirlo como trabajo aparte. |
 
 ## Diferencias menores o ya decididas
@@ -21,6 +20,7 @@ tiempos se midieron. No sustituye la prueba manual con el cliente.
 | RF-07, RF-14 | Cajero con sucursal asignada | Lista de nombres; la sucursal es solo preferencia |
 | RF-11, RF-13, RF-18 | Efectivo y transferencia | Además Tarjeta y Vale Dif, que también entran en la diferencia |
 | RF-12 | Salida adicional mayor o igual a cero | Acepta negativas, como el Excel del cliente |
+| RF-21 | Venta neta = ventas − gastos | Ventas − costo de mercancía − gastos. Decidido el 27/12/2026; la ERS ya se corrigió |
 | RF-22 | Tabla `gastos_mensuales` | `resultado_mensual`, con costo y gastos juntos |
 | 3.1.1 | Asterisco rojo en los campos obligatorios | Asterisco del color del texto (detalle visual, sin corregir) |
 | RF-35 | Formato de moneda configurable | Fijo en pesos |
