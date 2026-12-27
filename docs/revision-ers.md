@@ -6,12 +6,6 @@ Revisión del 27/12/2026 de la [ERS Control Interno (Rev. 4)](https://claude.ai/
 buscó en el código cada mensaje que la ERS pide mostrar. Los requisitos no funcionales se revisaron en el código y los
 tiempos se midieron. No sustituye la prueba manual con el cliente.
 
-## Diferencias que hay que decidir
-
-| Qué | ERS | Programa | Propuesta |
-|---|---|---|---|
-| Cifrado de la base (3.3.2) | SQLCipher “opcional y configurable” | No existe la opción. Los respaldos sí se pueden cifrar. La base queda legible para quien use la cuenta de Windows | Quitarlo de esta versión o pedirlo como trabajo aparte. |
-
 ## Diferencias menores o ya decididas
 
 | Apartado | ERS | Programa |
@@ -23,6 +17,7 @@ tiempos se midieron. No sustituye la prueba manual con el cliente.
 | RF-21 | Venta neta = ventas − gastos | Ventas − costo de mercancía − gastos. Decidido el 27/12/2026; la ERS ya se corrigió |
 | RF-22 | Tabla `gastos_mensuales` | `resultado_mensual`, con costo y gastos juntos |
 | 3.1.1 | Asterisco rojo en los campos obligatorios | Asterisco del color del texto (detalle visual, sin corregir) |
+| 3.3.2 | Cifrado de la base (SQLCipher) opcional | No existe; los respaldos sí se pueden cifrar. Decidido el 27/12/2026: fuera de esta versión; la ERS ya se corrigió |
 | RF-35 | Formato de moneda configurable | Fijo en pesos |
 
 ## Requisitos no funcionales
