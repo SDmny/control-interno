@@ -2,7 +2,8 @@
 
 A la izquierda, los cierres hechos y el detalle por sucursal del elegido. A la derecha, el
 periodo a cerrar (hasta el fin del mes elegido) con lo que se va a consolidar y el botón de
-cierre: advierte, pide la contraseña del contador, hace el respaldo previo y cierra.
+cierre: advierte, pide la contraseña del contador (o escribir CERRAR si el programa se usa sin
+contraseña), hace el respaldo previo y cierra.
 """
 from datetime import date, datetime
 
@@ -23,7 +24,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from control_interno import NOMBRE_APP
+from control_interno import NOMBRE_APP, config
 from control_interno.repos import cierres
 from control_interno.servicios import contrasenas, respaldos
 from control_interno.servicios.dinero import formato_mxn
@@ -36,6 +37,8 @@ from .base import Pantalla, etiqueta_error, seccion
 from .registro_diario import MESES
 
 MSG_CONTRASENA = "La contraseña no es correcta."
+PALABRA_CIERRE = "CERRAR"
+MSG_PALABRA = f"Escriba {PALABRA_CIERRE} para confirmar."
 MSG_SIN_CONTRASENA = ("Para cerrar un periodo hace falta la contraseña del contador. Cierre y "
                       "vuelva a abrir el programa para crearla.")
 COLUMNAS_CIERRES = ["Periodo", "Cortes", "Ventas", "Diferencia", "Hecho el"]
@@ -165,7 +168,7 @@ class PantallaCierre(Pantalla):
         self.lbl_error = etiqueta_error()
         capa_nuevo.addWidget(self.lbl_error)
         self.btn_cerrar = QPushButton("C&errar periodo…")
-        self.btn_cerrar.setToolTip("Advierte, pide la contraseña, respalda y cierra (Ctrl+Enter)")
+        self.btn_cerrar.setToolTip("Advierte, pide confirmar, respalda y cierra (Ctrl+Enter)")
         self.btn_cerrar.clicked.connect(self.cerrar)
         capa_nuevo.addWidget(self.btn_cerrar, 0, Qt.AlignRight)
         fila.addWidget(marco_nuevo)
@@ -278,7 +281,14 @@ class PantallaCierre(Pantalla):
 
     # --- cierre ------------------------------------------------------------------------
     def pedir_confirmacion_final(self) -> bool:
-        """RF-09: el cierre se confirma con la contraseña del contador (RF-01)."""
+        """RF-09: el cierre se confirma con la contraseña del contador (RF-01) o, si el programa se
+        usa sin contraseña, escribiendo CERRAR, porque no se puede deshacer."""
+        if not config.PEDIR_CONTRASENA:
+            dialogo = DialogoContrasena(
+                "Cierre de ejercicio", f"El cierre no se puede deshacer. {MSG_PALABRA}",
+                lambda t: "" if t.strip().upper() == PALABRA_CIERRE else MSG_PALABRA,
+                ocultar=False, aceptar="C&errar", parent=self)
+            return bool(dialogo.exec())
         if not contrasenas.hay_contrasena(self.con):
             self.mostrar_aviso(MSG_SIN_CONTRASENA)
             return False

@@ -35,7 +35,6 @@ Cómo se trabaja en este repo. Es un proceso ligero, pero sigue los mismos pasos
   | Alt+C, S / T / C | Catálogos: sucursales / turnos / cajeros | Todo el programa |
   | Ctrl+B | Respaldos › Respaldar ahora (con la pantalla abierta, respalda) | Todo el programa |
   | Ctrl+, | Configuración (Ctrl+S guarda y aplica, Esc descarta) | Todo el programa |
-  | Ctrl+L | Bloquear el programa (pide la contraseña para seguir) | Todo el programa |
   | Enter o S / Esc o N | Ventanas de sí/no: Enter = botón marcado, S = sí, N o Esc = no | Todo el programa |
   | Ctrl+S | Guardar (en el formulario o en la ventana emergente) | Pantallas de captura |
   | Esc | Cancelar o cerrar la ventana emergente sin guardar | Pantallas de captura |
@@ -63,10 +62,8 @@ Cómo se trabaja en este repo. Es un proceso ligero, pero sigue los mismos pasos
   | Ctrl+R / Ctrl+Shift+R | Restaurar desde un archivo / el respaldo elegido en la lista | Respaldos |
   | Ctrl+O | Abrir la carpeta del respaldo elegido | Respaldos |
   | Ctrl+Enter | Cerrar hasta el fin del mes elegido | Cierre de ejercicio |
-  | Ctrl+S / Esc / Ctrl+Shift+K | Guardar la tarjeta del cursor / descartar / nueva clave de recuperación | Perfil del contador |
-  | Enter / Alt+O / Esc | Entrar / ¿Olvidó su contraseña? / regresar del restablecimiento | Acceso |
   | Alt+S o Ctrl+Enter / Alt+A | Siguiente / anterior (Enter pasa de campo en campo; Supr quita una sucursal nueva) | Asistente de primer uso |
-  | Ctrl+Shift+C / Ctrl+Shift+S | Copiar / guardar en archivo (Alt+Y = ya la guardé) | Clave de recuperación |
+  | Ctrl+S / Esc | Guardar los datos / descartar | Perfil del contador |
   <!-- atajos:fin -->
 
   Los botones dicen su atajo en el texto de ayuda (tooltip).

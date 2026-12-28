@@ -45,12 +45,17 @@ def _titulo(texto: str, sub: str) -> tuple[QLabel, QLabel]:
     return t, s
 
 
-def _pagina(texto: str, sub: str) -> tuple[QWidget, QVBoxLayout]:
+def _numero(paso: int) -> int:
+    """Número que ve el contador: sin contraseña, el paso 2 es el primero."""
+    return paso - primer_uso.primer_paso() + 1
+
+
+def _pagina(paso: int, texto: str, sub: str) -> tuple[QWidget, QVBoxLayout]:
     pagina = QWidget()
     capa = QVBoxLayout(pagina)
     capa.setContentsMargins(0, 0, 0, 0)
     capa.setSpacing(10)
-    for w in _titulo(texto, sub):
+    for w in _titulo(f"Paso {_numero(paso)}. {texto}", sub):
         capa.addWidget(w)
     capa.addSpacing(6)
     return pagina, capa
@@ -85,8 +90,10 @@ class AsistenteInicial(QDialog):
         capa_marca.addSpacing(24)
         self.lbl_pasos = []
         for i, texto in enumerate(primer_uso.PASOS, start=1):
-            lbl = QLabel(f"{i}.  {texto}" + ("  (opcional)" if i == 5 else ""))
+            lbl = QLabel(f"{_numero(i)}.  {texto}" + ("  (opcional)" if i == 5 else ""))
             lbl.setObjectName("pasoAsistente")
+            if i < primer_uso.primer_paso():
+                lbl.hide()
             capa_marca.addWidget(lbl)
             self.lbl_pasos.append(lbl)
         capa_marca.addStretch()
@@ -126,7 +133,7 @@ class AsistenteInicial(QDialog):
     # --- pasos ------------------------------------------------------------------------------
     def _paso_contrasena(self) -> QWidget:
         pagina, capa = _pagina(
-            "Paso 1. Su contraseña",
+            1, "Su contraseña",
             "Protege la información del programa. Se pedirá cada vez que lo abra.")
         self.pasos_contrasena = QStackedWidget()
         # a) formulario
@@ -169,7 +176,7 @@ class AsistenteInicial(QDialog):
         return pagina
 
     def _paso_empresa(self) -> QWidget:
-        pagina, capa = _pagina("Paso 2. Datos de la empresa",
+        pagina, capa = _pagina(2, "Datos de la empresa",
                                "El nombre es obligatorio; RFC, domicilio y logotipo pueden esperar.")
         self.form_empresa = FormularioEmpresa(self.con)
         self.form_empresa.btn_guardar.hide()  # se guarda con «Siguiente»
@@ -180,7 +187,7 @@ class AsistenteInicial(QDialog):
 
     def _paso_sucursales(self) -> QWidget:
         pagina, capa = _pagina(
-            "Paso 3. Sucursales y turnos",
+            3, "Sucursales y turnos",
             "Agregue al menos una sucursal (el CD cuenta como una más). Después puede agregar o "
             "cambiar sucursales, turnos y cajeros en Catálogos.")
         fila = QHBoxLayout()
@@ -219,7 +226,7 @@ class AsistenteInicial(QDialog):
 
     def _paso_respaldos(self) -> QWidget:
         pagina, capa = _pagina(
-            "Paso 4. Respaldos automáticos",
+            4, "Respaldos automáticos",
             "Al cerrar el programa se guarda una copia de la información en esta carpeta "
             "(una vez al día). Para tener una copia fuera del equipo use Respaldos › Respaldar "
             "ahora con una memoria USB.")
@@ -241,7 +248,7 @@ class AsistenteInicial(QDialog):
 
     def _paso_migracion(self) -> QWidget:
         pagina, capa = _pagina(
-            "Paso 5. Traer sus libros de Excel (opcional)",
+            5, "Traer sus libros de Excel (opcional)",
             "Puede importar ahora los cortes y el concentrado de sus libros actuales, o hacerlo "
             "cuando quiera desde la pestaña Importar y exportar.")
         self.chk_migrar = QCheckBox("Abrir «&Importar y exportar» al terminar")
@@ -266,7 +273,7 @@ class AsistenteInicial(QDialog):
                             "hecho" if i <= primer_uso.paso_guardado(self.con) else "")
             lbl.style().unpolish(lbl)
             lbl.style().polish(lbl)
-        self.btn_anterior.setEnabled(paso > 1)
+        self.btn_anterior.setEnabled(paso > primer_uso.primer_paso())
         self.btn_siguiente.setText("&Terminar" if paso == len(primer_uso.PASOS) else "&Siguiente  ›")
         self._al_entrar(paso)
 
@@ -275,6 +282,11 @@ class AsistenteInicial(QDialog):
             if self.pasos_contrasena.currentIndex() != 1:
                 self.pasos_contrasena.setCurrentIndex(2 if contrasenas.hay_contrasena(self.con) else 0)
             if self.pasos_contrasena.currentIndex() == 0:
+                datos = acceso.contador(self.con)  # perfil guardado sin contraseña
+                if datos and not self.txt_nombre.text():
+                    self.txt_nombre.setText(datos["nombre"])
+                    self.txt_correo.setText(datos["correo"] or "")
+                    self.txt_telefono.setText(datos["telefono"] or "")
                 self.txt_nombre.setFocus()
         elif paso == 2:
             self.form_empresa.cargar()
@@ -290,7 +302,7 @@ class AsistenteInicial(QDialog):
             self.chk_migrar.setFocus()
 
     def anterior(self) -> None:
-        if self.paso > 1:
+        if self.paso > primer_uso.primer_paso():
             self.ir_a(self.paso - 1)
 
     def siguiente(self) -> bool:

@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from control_interno import config
 from control_interno.config import carpeta_datos
 from control_interno.repos import parametros
 from control_interno.servicios import respaldos
@@ -127,6 +128,8 @@ class PantallaConfiguracion(Pantalla):
         form.addRow(lbl, self.spn_minutos)
         capa.addLayout(form)
         rejilla.addWidget(marco)
+        if not config.PEDIR_CONTRASENA:
+            marco.hide()
         rejilla.addStretch()
 
         desplazable = QScrollArea()

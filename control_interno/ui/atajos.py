@@ -10,6 +10,8 @@ o los títulos de las pantallas separados por coma.
 """
 from typing import NamedTuple
 
+from control_interno import config
+
 GENERAL = "Todo el programa"
 CAPTURA = "Pantallas de captura"
 
@@ -96,6 +98,10 @@ ATAJOS: list[Atajo] = [
     Atajo("Ctrl+Shift+C / Ctrl+Shift+S", "Copiar / guardar en archivo (Alt+Y = ya la guardé)",
           "Clave de recuperación"),
 ]
+if not config.PEDIR_CONTRASENA:  # primera fase: sin acceso, bloqueo ni clave de recuperación
+    ATAJOS = [a for a in ATAJOS if a.tecla != "Ctrl+L"
+              and a.donde not in ("Perfil del contador", "Acceso", "Clave de recuperación")]
+    ATAJOS.append(Atajo("Ctrl+S / Esc", "Guardar los datos / descartar", "Perfil del contador"))
 
 
 def para_pantalla(titulo: str | None) -> list[Atajo]:

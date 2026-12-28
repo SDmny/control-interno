@@ -3,7 +3,7 @@ import sys
 
 from PySide6.QtWidgets import QApplication
 
-from control_interno import NOMBRE_APP, __version__
+from control_interno import NOMBRE_APP, __version__, config
 from control_interno.config import ruta_bd
 from control_interno.db import abrir_bd, hay_migraciones_pendientes, migrar, version_esquema
 from control_interno.repos import cajeros, empresa, sucursales, turnos
@@ -39,6 +39,7 @@ def _datos_demo(con) -> None:
 def iniciar_sesion(con) -> tuple[bool, bool]:
     """Asistente de primer uso (RF-03) o pantalla de acceso (RF-01).
 
+    Sin contraseña (config.PEDIR_CONTRASENA) y con el asistente terminado, entra directo.
     Regresa (entró, abrir_migracion). Si cierra el asistente o la pantalla de acceso, no entra.
     """
     if primer_uso.requiere_asistente(con):
@@ -46,6 +47,8 @@ def iniciar_sesion(con) -> tuple[bool, bool]:
         if not asistente.exec():
             return False, False
         return True, asistente.abrir_migracion
+    if not config.PEDIR_CONTRASENA:
+        return True, False
     return bool(DialogoAcceso(con).exec()), False
 
 

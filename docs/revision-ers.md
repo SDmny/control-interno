@@ -19,6 +19,7 @@ tiempos se midieron. No sustituye la prueba manual con el cliente.
 | 3.1.1 | Asterisco rojo en los campos obligatorios | Asterisco del color del texto (detalle visual, sin corregir) |
 | 3.3.2 | Cifrado de la base (SQLCipher) opcional | No existe; los respaldos sí se pueden cifrar. Decidido el 27/12/2026: fuera de esta versión; la ERS ya se corrigió |
 | RF-35 | Formato de moneda configurable | Fijo en pesos |
+| RF-01, 3.3.2 | Contraseña al abrir y tras inactividad | Apagada en la primera fase (decidido el 28/12/2026): `PEDIR_CONTRASENA` en `config.py`. El cierre se confirma escribiendo CERRAR |
 
 ## Requisitos no funcionales
 
@@ -30,7 +31,7 @@ equipo con el hardware mínimo de la ERS (doble núcleo a 2.0 GHz, 4 GB).
 | Operaciones en menos de 1 s | Cumple: cambiar de módulo 0.11 s o menos, cambiar de sucursal 0.26 s, actualizar todas las pantallas tras guardar 0.40 s |
 | 5,000 registros de Excel en menos de 5 s | Cumple: 5,110 cortes se exportan en 0.43 s y se leen e importan en 0.35 s |
 | Barra de progreso en la migración | Faltaba; agregada |
-| Contraseña con scrypt, 5 intentos, bloqueo por inactividad | Cumple |
+| Contraseña con scrypt, 5 intentos, bloqueo por inactividad | Hecho y probado, pero apagado en la primera fase |
 | Bitácora inmutable, llaves foráneas, WAL | Cumple |
 | Sin pérdida de captura ante un error | Los errores previstos ya se avisaban. Uno imprevisto, o un Excel abierto al exportar, no avisaba nada en el programa instalado; ahora avisa, conserva la pantalla y guarda el detalle en `errores.log` |
 | Respaldo antes de migrar el esquema | Cumple |

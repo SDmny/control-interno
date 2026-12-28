@@ -19,6 +19,15 @@ def con():
     c.close()
 
 
+@pytest.fixture
+def con_contrasena(monkeypatch):
+    """RF-01 encendido. En la primera fase config.PEDIR_CONTRASENA está apagado, pero el código de
+    acceso se conserva y se sigue probando."""
+    from control_interno import config
+
+    monkeypatch.setattr(config, "PEDIR_CONTRASENA", True)
+
+
 @pytest.fixture(scope="session")
 def qapp():
     from PySide6.QtWidgets import QApplication

@@ -202,7 +202,7 @@ def test_mes_sin_datos_y_alt_flechas(visible):
     assert (p.anio, p.mes) == (2019, 12)
 
 
-def test_cierre_pide_la_contrasena_del_contador(ventana, monkeypatch):
+def test_cierre_pide_la_contrasena_del_contador(con_contrasena, ventana, monkeypatch):
     p = ventana.abrir_desde_menu("Cerrar ejercicio")
     avisos = []
     monkeypatch.setattr(PantallaCierre, "mostrar_aviso", lambda self, t: avisos.append(t))
