@@ -9,6 +9,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from control_interno import config
 from control_interno.repos import configuracion
 from control_interno.servicios import contrasenas
 
@@ -189,11 +190,15 @@ def actualizar_perfil(con: sqlite3.Connection, nombre: str, correo: str | None =
     nombre = (nombre or "").strip()
     if not nombre:
         raise ValueError(MSG_NOMBRE)
-    if not contrasenas.hay_contrasena(con):
+    if config.PEDIR_CONTRASENA and not contrasenas.hay_contrasena(con):
         raise ValueError(MSG_SIN_CONTADOR)
     try:
         with con:
-            con.execute("UPDATE usuario_local SET nombre = ?, correo = ?, telefono = ? WHERE id = 1",
+            # Sin contraseña el perfil puede no existir todavía: se crea con los hash vacíos.
+            con.execute("INSERT INTO usuario_local (id, nombre, correo, telefono, hash_contrasena, "
+                        "hash_clave_recuperacion) VALUES (1, ?, ?, ?, '', '') "
+                        "ON CONFLICT(id) DO UPDATE SET nombre = excluded.nombre, "
+                        "correo = excluded.correo, telefono = excluded.telefono",
                         (nombre, _texto(correo), _texto(telefono)))
     except sqlite3.Error as e:
         raise ValueError(MSG_FALLO_PERFIL) from e

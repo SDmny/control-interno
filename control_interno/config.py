@@ -2,6 +2,11 @@
 import os
 from pathlib import Path
 
+# Primera fase (decisión del 28/12/2026): el programa abre directo, sin contraseña del contador.
+# Con True vuelve todo lo de RF-01: pantalla de acceso, contraseña en el asistente, bloqueo por
+# inactividad y contraseña para cerrar un periodo. Las contraseñas ya creadas se conservan.
+PEDIR_CONTRASENA = False
+
 
 def carpeta_datos() -> Path:
     """Carpeta donde vive la base de datos (AppData\\ControlInterno en Windows).

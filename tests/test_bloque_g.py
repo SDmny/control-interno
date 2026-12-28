@@ -8,6 +8,8 @@ from control_interno.servicios import acceso, contrasenas, primer_uso, respaldos
 
 AHORA = datetime(2026, 12, 21, 10, 0, 0)
 
+pytestmark = pytest.mark.usefixtures("con_contrasena")
+
 
 CLAVE = {}
 

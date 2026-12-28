@@ -30,8 +30,12 @@ def verificar_hash(contrasena: str, guardado: str) -> bool:
 
 
 def hay_contrasena(con: sqlite3.Connection) -> bool:
-    """¿Ya se creó la contraseña del contador? (RF-01 / RF-03)"""
-    return con.execute("SELECT 1 FROM usuario_local WHERE id = 1").fetchone() is not None
+    """¿Ya se creó la contraseña del contador? (RF-01 / RF-03)
+
+    El perfil puede existir sin contraseña (hash vacío) si se guardó con PEDIR_CONTRASENA apagado.
+    """
+    return con.execute("SELECT 1 FROM usuario_local WHERE id = 1 AND hash_contrasena <> ''"
+                       ).fetchone() is not None
 
 
 def verificar_contador(con: sqlite3.Connection, contrasena: str) -> bool:

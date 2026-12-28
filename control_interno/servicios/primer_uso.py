@@ -4,9 +4,11 @@ Pasos: 1 contraseña y clave de recuperación, 2 datos de la empresa, 3 sucursal
 4 carpeta de respaldos automáticos, 5 (opcional) migrar los Excel actuales.
 El último paso terminado se guarda en configuracion_sistema: si el asistente se cierra antes de
 terminar, al reabrir continúa desde ahí.
+Con config.PEDIR_CONTRASENA apagado se salta el paso 1; los demás conservan su número interno.
 """
 import sqlite3
 
+from control_interno import config
 from control_interno.repos import configuracion, empresa, parametros, sucursales, turnos
 from control_interno.servicios import contrasenas, respaldos
 
@@ -18,13 +20,17 @@ _CLAVE_PASO = "asistente_paso"
 _CLAVE_COMPLETO = "asistente_completo"
 
 
+def primer_paso() -> int:
+    return 1 if config.PEDIR_CONTRASENA else 2
+
+
 def completo(con: sqlite3.Connection) -> bool:
     return configuracion.leer(con, _CLAVE_COMPLETO, "0") == "1"
 
 
 def requiere_asistente(con: sqlite3.Connection) -> bool:
     """Sin contraseña o sin terminar el asistente, el programa no abre la ventana principal."""
-    return not completo(con) or not contrasenas.hay_contrasena(con)
+    return not completo(con) or (config.PEDIR_CONTRASENA and not contrasenas.hay_contrasena(con))
 
 
 def paso_guardado(con: sqlite3.Connection) -> int:
@@ -37,7 +43,7 @@ def paso_guardado(con: sqlite3.Connection) -> int:
 
 def paso_inicial(con: sqlite3.Connection) -> int:
     """Paso (1..5) donde se reabre el asistente: el primero que falte, o el siguiente al guardado."""
-    if not contrasenas.hay_contrasena(con):
+    if config.PEDIR_CONTRASENA and not contrasenas.hay_contrasena(con):
         return 1
     if empresa.obtener(con) is None:
         return 2

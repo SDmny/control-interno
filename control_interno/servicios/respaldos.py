@@ -284,8 +284,9 @@ def restaurar(con: sqlite3.Connection, ruta: Path | str, contrasena: str | None 
     migrar(con)
     with con:
         if contador is not None and con.execute(
-                "SELECT 1 FROM usuario_local WHERE id = 1").fetchone() is None:
-            con.execute(f"INSERT INTO usuario_local ({', '.join(contador.keys())}) "
+                "SELECT 1 FROM usuario_local WHERE id = 1 AND hash_contrasena <> ''"
+                ).fetchone() is None:
+            con.execute(f"INSERT OR REPLACE INTO usuario_local ({', '.join(contador.keys())}) "
                         f"VALUES ({', '.join('?' * len(contador.keys()))})", tuple(contador))
         for clave, valor in asistente:
             con.execute("INSERT OR IGNORE INTO configuracion_sistema (clave, valor) VALUES (?, ?)",

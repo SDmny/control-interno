@@ -17,6 +17,8 @@ from control_interno.ui.ventana_principal import VentanaPrincipal
 from control_interno.ui.widgets.clave_recuperacion import DialogoClave
 from control_interno.ui.widgets.inactividad import VigilanteInactividad
 
+pytestmark = pytest.mark.usefixtures("con_contrasena")
+
 
 @pytest.fixture
 def listo(con):

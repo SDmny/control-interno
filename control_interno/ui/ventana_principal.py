@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from control_interno import NOMBRE_APP
+from control_interno import NOMBRE_APP, config
 from control_interno.repos import configuracion, cortes, empresa, sucursales
 from control_interno.servicios import respaldos
 
@@ -78,7 +78,7 @@ class VentanaPrincipal(QMainWindow):
         # ERS 3.3.2: tras los minutos sin uso de Configuración se pide otra vez la contraseña.
         self.vigilante = VigilanteInactividad(con, parent=self)
         self.vigilante.inactivo.connect(self.bloquear)
-        if vigilar_inactividad:
+        if vigilar_inactividad and config.PEDIR_CONTRASENA:
             self.vigilante.iniciar()
 
     # --- construcción -------------------------------------------------
@@ -87,6 +87,8 @@ class VentanaPrincipal(QMainWindow):
         for titulo, opciones in MENUS.items():
             menu = self.menuBar().addMenu(TITULOS_MENU[titulo])
             for opcion in opciones:
+                if opcion == "Bloquear ahora" and not config.PEDIR_CONTRASENA:
+                    continue
                 accion = menu.addAction(TEXTOS_OPCION.get(opcion, opcion))
                 if opcion == "Bloquear ahora":
                     accion.triggered.connect(self.bloquear)
@@ -102,7 +104,8 @@ class VentanaPrincipal(QMainWindow):
         self.acciones["Atajos de teclado"].setShortcut(QKeySequence("F1"))
         self.acciones["Respaldar ahora"].setShortcut(QKeySequence("Ctrl+B"))
         self.acciones["Parámetros del sistema"].setShortcut(QKeySequence("Ctrl+,"))
-        self.acciones["Bloquear ahora"].setShortcut(QKeySequence("Ctrl+L"))
+        if "Bloquear ahora" in self.acciones:
+            self.acciones["Bloquear ahora"].setShortcut(QKeySequence("Ctrl+L"))
 
     def _crear_cuerpo(self) -> None:
         # Barra lateral y contenido separados por un divisor que se puede arrastrar.

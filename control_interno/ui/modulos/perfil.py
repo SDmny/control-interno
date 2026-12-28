@@ -3,6 +3,7 @@
 Dos tarjetas: datos (nombre, correo, teléfono) y cambio de contraseña. Ctrl+S guarda la tarjeta
 donde está el cursor; Esc vuelve a lo guardado. "Nueva clave de recuperación" (Ctrl+Shift+K) pide
 la contraseña actual y muestra otra clave (la anterior deja de servir).
+Con config.PEDIR_CONTRASENA apagado solo se muestra la tarjeta de datos.
 """
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence, QShortcut
@@ -15,6 +16,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from control_interno import config
 from control_interno.servicios import acceso, contrasenas
 from control_interno.ui.widgets.clave_recuperacion import DialogoClave
 from control_interno.ui.widgets.dialogo_contrasena import DialogoContrasena
@@ -42,7 +44,8 @@ def _encadenar(campos: list[QLineEdit], al_final) -> None:
 class PantallaPerfil(Pantalla):
     titulo = "Perfil del contador"
     requisitos = "RF-02"
-    descripcion = "Su nombre aparece como responsable en los reportes. Aquí también cambia su contraseña."
+    descripcion = ("Su nombre aparece como responsable en los reportes."
+                   + (" Aquí también cambia su contraseña." if config.PEDIR_CONTRASENA else ""))
 
     def construir(self) -> None:
         fila = QHBoxLayout()
@@ -100,6 +103,9 @@ class PantallaPerfil(Pantalla):
         capa.addStretch()
         self.tarjeta_contrasena = marco
         fila.addWidget(marco, 1)
+        if not config.PEDIR_CONTRASENA:
+            marco.hide()
+            self.lbl_ultimo.hide()
 
         contenedor = QWidget()
         contenedor.setMaximumWidth(980)
@@ -128,7 +134,7 @@ class PantallaPerfil(Pantalla):
         self._error(self.lbl_error_datos, "")
         self._error(self.lbl_error_contrasena, "")
         hay = contrasenas.hay_contrasena(self.con)
-        self.btn_clave.setEnabled(hay)
+        self.btn_clave.setEnabled(hay and config.PEDIR_CONTRASENA)
 
     def al_abrir_desde_menu(self, _opcion: str) -> None:
         self.txt_nombre.setFocus()
